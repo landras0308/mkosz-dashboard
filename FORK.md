@@ -36,6 +36,14 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   listája: `data/known_foul_mismatches.json`.
   Az ok, a védőkorlát és a Dani kiolvasójához javasolt javítás:
   `docs/scoresheet-extraction-fix.md`. Tesztek: `tests/`.
+- `mkosz_check.py` — a box score-pótlás után a Közgáz B minden meccsén a játékosonkénti
+  pont, tripla és büntető összevetése az MKOSZ meccsoldalával (a jegyzőkönyv kiolvasása
+  egy pontot másik játékoshoz is tehet úgy, hogy az összeg nem változik, pl.
+  2026-11-20). Eltérésnél az MKOSZ szerinti érték kerül a másolatba (a kétpontos ebből
+  adódik), a JSON-ban `stats_source = "mkosz"` és `scoresheet_stats`, a meccsen
+  `mkosz_check`; minden javítás és minden nem olvasható oldal figyelmeztetés. Az
+  oldalakat meccsenként egyszer kéri le, gyorsítótárral (`actions/cache`). Részletek:
+  `docs/scoresheet-extraction-fix.md`. Tesztek: `tests/test_mkosz_check.py`.
 - `export_stats.py` `APP_SHORT_NAMES` — ahol az app rövid neve eltér a honlap
   szótárától (`CALENDAR_SHORT`), pl. „RADOBASKET Törökbálint” → „Rado.Tbálint”
   (a honlapon marad „Rado.bálint”); csak a JSON tabellás rövid neveire hat.
@@ -49,8 +57,8 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
 - `.github/workflows/stats-export.yml` — háromóránként fut (a 47. percben), és csak
   akkor generál, ha Dani mkosz-stats adatbázisa változott a legutóbb közzétett
   `stats.json` `source.database_updated_at`-jához képest; különben a futás az
-  ellenőrzés után véget ér. Ha változott: tesztek, box score-pótlás, export a
-  javított másolatból, közzététel a fork GitHub Pages oldalán. Kézi indításnál a
+  ellenőrzés után véget ér. Ha változott: tesztek, box score-pótlás, MKOSZ-összevetés,
+  export a javított másolatból, közzététel a fork GitHub Pages oldalán. Kézi indításnál a
   `force` változatlan adatbázisnál is újragenerál. A többi workflow
   (`daily-update.yml`, `update-attendance.yml`) a forkban ki van kapcsolva.
 
@@ -67,6 +75,7 @@ curl -fsSLo /tmp/mkosz_stats.sqlite https://raw.githubusercontent.com/pozsikdani
 pip install jsonschema PyMuPDF==2.1
 REQUIRE_PDFS=1 python3 -m unittest discover -s tests -v
 python3 box_score_repair.py --db /tmp/mkosz_stats.sqlite --out /tmp/mkosz_stats_repaired.sqlite --pdf-dir /tmp/kozgaz-pdfs
+python3 mkosz_check.py --db /tmp/mkosz_stats_repaired.sqlite --cache-dir .cache/mkosz-pages
 python3 export_stats.py --db /tmp/mkosz_stats_repaired.sqlite --out public
 python3 stats_schema.py check public
 # séma vagy leírás változott:

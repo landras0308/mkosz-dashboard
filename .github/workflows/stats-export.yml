@@ -26,6 +26,13 @@ name: Statisztika-JSON (Gametime)
 # hiányzó játékossorokkal; az export ebből a másolatból fut. A pótolt sorok,
 # és ha egy meccsen eltérés maradt, figyelmeztetésként és a futás összesítőjében
 # látszanak.
+#
+# MKOSZ-összevetés (mkosz_check.py, ugyanott): a pótlás után a Közgáz B minden
+# meccsén a játékosonkénti pont, tripla és büntető az MKOSZ meccsoldalához mérve;
+# eltérésnél az MKOSZ szerinti érték kerül a másolatba (a JSON-ban stats_source),
+# és minden javítás, valamint minden nem olvasható oldal figyelmeztetés. Az
+# oldalakat meccsenként egyszer kéri le: a teljes oldal az actions/cache-ben marad
+# (mkosz-pages-v1-…), a hiányos vagy nem olvasható a következő futásban újra jön.
 
 on:
   schedule:
@@ -151,6 +158,34 @@ jobs:
             --pdf-dir /tmp/kozgaz-pdfs \
             || { echo "::warning title=Box score-pótlás::A pótlás hibával leállt, az export a forrás-adatbázisból fut."; \
                  cp /tmp/mkosz_stats.sqlite /tmp/mkosz_stats_repaired.sqlite; }
+
+      - name: MKOSZ-oldalak gyorsítótára (visszatöltés)
+        id: mkosz_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mkosz-pages
+          key: mkosz-pages-v1-${{ github.run_id }}
+          restore-keys: mkosz-pages-v1-
+
+      - name: MKOSZ-összevetés kihagyva (a tesztek elbuktak)
+        if: steps.tests.outcome != 'success'
+        run: echo "::warning title=MKOSZ-összevetés::A tesztek elbuktak, az összevetés kimarad; a box score a jegyzőkönyv szerinti."
+
+      - name: MKOSZ-összevetés (pont, tripla, büntető)
+        if: steps.tests.outcome == 'success'
+        run: |
+          # Ha maga az összevetés hibával áll le, a másolat változatlan marad (a javítás a végén íródik be).
+          python3 mkosz_check.py --db /tmp/mkosz_stats_repaired.sqlite --cache-dir .cache/mkosz-pages \
+            || echo "::warning title=MKOSZ-összevetés::Az összevetés hibával leállt, a box score a jegyzőkönyv szerinti."
+
+      - name: MKOSZ-oldalak gyorsítótára (mentés, ha változott)
+        if: >-
+          always() && hashFiles('.cache/mkosz-pages/*.html') != '' &&
+          steps.mkosz_cache.outputs.cache-matched-key != format('mkosz-pages-v1-{0}', hashFiles('.cache/mkosz-pages/*.html'))
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/mkosz-pages
+          key: mkosz-pages-v1-${{ hashFiles('.cache/mkosz-pages/*.html') }}
 
       - name: JSON-export
         run: |

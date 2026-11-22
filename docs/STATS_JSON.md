@@ -118,6 +118,9 @@ Egy szezon minden statisztikája. A szezonösszesítők (players, team) a bajnok
 | `matches[].opponent_totals.top_scorer.name` | string | Név (a jegyzőkönyv szerint). |
 | `matches[].opponent_totals.top_scorer.points` | integer | Pont. |
 | `matches[].fouls_repaired` | boolean | A fork a meccs Közgáz-faultjait a PDF-jegyzőkönyvből javította: ilyenkor a teljes Közgáz fault-időrend (foul_timeline, T/U) a PDF-ből jön, akkor is, ha egy játékos faultszáma nem változott (pf_repaired csak a változott számokat jelöli). |
+| `matches[].mkosz_check` | object? | A Közgáz box score-jának összevetése az MKOSZ meccsoldalával (pont, tripla, büntető; mkosz_check.py). null, ha az összevetés nem futott. |
+| `matches[].mkosz_check.status` | string (match | corrected | unreadable | mismatch) | match = egyezik; corrected = a fork az MKOSZ szerint javított (players[].stats_source); unreadable = az MKOSZ-oldal nem olvasható, a jegyzőkönyv adata maradt; mismatch = az oldal nem illeszthető (pl. más az összeg vagy a játékosok), a jegyzőkönyv adata maradt. |
+| `matches[].mkosz_check.detail` | string? | Az ok, ha unreadable vagy mismatch; különben null. |
 | `matches[].players` | array | A Közgáz játékossorai (box score), pont szerint csökkenő sorrendben. |
 | `matches[].players[].key` | string | Játékoskulcs: licencszám, vagy ha nincs, a névből képzett slug. |
 | `matches[].players[].key_type` | string (license | name_slug) | license = licencszám, name_slug = névből képzett slug. |
@@ -136,6 +139,13 @@ Egy szezon minden statisztikája. A szezonösszesítők (players, team) a bajnok
 | `matches[].players[].repaired` | boolean | A sort a fork pótolta a PDF-jegyzőkönyvből vagy kézi felülírásból (a forrás adatbázisából hiányzott; docs/scoresheet-extraction-fix.md). |
 | `matches[].players[].pf_repaired` | boolean | A játékos faultszámát a fork javította a PDF-jegyzőkönyvből (a forrás adatbázisa többet számolt; docs/scoresheet-extraction-fix.md). |
 | `matches[].players[].pf_source` | integer? | A forrás adatbázisának faultszáma, ha a fork javította (pf_repaired), különben null. |
+| `matches[].players[].stats_source` | string (scoresheet | mkosz) | A pont, a tripla és a büntető forrása: scoresheet = a jegyzőkönyv (Dani adatbázisa, a fork pótlásával), mkosz = az MKOSZ meccsoldala, mert a jegyzőkönyv kiolvasása eltért tőle (mkosz_check.py; a kétpontos ezekből adódik). |
+| `matches[].players[].scoresheet_stats` | object? | A jegyzőkönyv (Dani adatbázisa) szerinti értékek, ha a fork az MKOSZ szerint javította (stats_source = mkosz), különben null. |
+| `matches[].players[].scoresheet_stats.points` | integer | Pont. |
+| `matches[].players[].scoresheet_stats.fg2_made` | integer | Bedobott kétpontos. |
+| `matches[].players[].scoresheet_stats.fg3_made` | integer | Bedobott hárompontos. |
+| `matches[].players[].scoresheet_stats.ft_made` | integer | Bedobott büntető. |
+| `matches[].players[].scoresheet_stats.ft_att` | integer | Büntető-kísérlet. |
 | `matches[].progression` | object | Az eredmény alakulása (csak a beesett kosarak; NB2-ben nincs kihagyott dobás). |
 | `matches[].progression.events` | array | Kosarak időrendben. |
 | `matches[].progression.events[].seq` | integer | Sorszám a meccsen belül (a grafikon x-tengelye a honlapon). |
@@ -257,6 +267,7 @@ Egy szezon minden statisztikája. A szezonösszesítők (players, team) a bajnok
 | `players[].views.all.games[].starter` | boolean? | Kezdő volt-e. |
 | `players[].views.all.games[].repaired` | boolean | A meccs sorát a fork pótolta a PDF-jegyzőkönyvből vagy kézi felülírásból (false, ha nem játszott). |
 | `players[].views.all.games[].pf_repaired` | boolean | A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott). |
+| `players[].views.all.games[].stats_source` | string? (scoresheet | mkosz) | A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott. |
 | `players[].views.all.insights` | object | Elemzői meglátások (a honlap szabályaival, erre a nézetre számolva). |
 | `players[].views.all.insights.strengths` | array | Erősségek (legfeljebb 5). |
 | `players[].views.all.insights.weaknesses` | array | Fejlesztendő területek (legfeljebb 5). |

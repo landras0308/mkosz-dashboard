@@ -424,6 +424,37 @@
             "type": "boolean",
             "description": "A fork a meccs Közgáz-faultjait a PDF-jegyzőkönyvből javította: ilyenkor a teljes Közgáz fault-időrend (foul_timeline, T/U) a PDF-ből jön, akkor is, ha egy játékos faultszáma nem változott (pf_repaired csak a változott számokat jelöli)."
           },
+          "mkosz_check": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A Közgáz box score-jának összevetése az MKOSZ meccsoldalával (pont, tripla, büntető; mkosz_check.py). null, ha az összevetés nem futott.",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "match",
+                  "corrected",
+                  "unreadable",
+                  "mismatch"
+                ],
+                "description": "match = egyezik; corrected = a fork az MKOSZ szerint javított (players[].stats_source); unreadable = az MKOSZ-oldal nem olvasható, a jegyzőkönyv adata maradt; mismatch = az oldal nem illeszthető (pl. más az összeg vagy a játékosok), a jegyzőkönyv adata maradt."
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Az ok, ha unreadable vagy mismatch; különben null."
+              }
+            },
+            "required": [
+              "status",
+              "detail"
+            ],
+            "additionalProperties": false
+          },
           "players": {
             "type": "array",
             "description": "A Közgáz játékossorai (box score), pont szerint csökkenő sorrendben.",
@@ -508,6 +539,51 @@
                     "null"
                   ],
                   "description": "A forrás adatbázisának faultszáma, ha a fork javította (pf_repaired), különben null."
+                },
+                "stats_source": {
+                  "type": "string",
+                  "enum": [
+                    "scoresheet",
+                    "mkosz"
+                  ],
+                  "description": "A pont, a tripla és a büntető forrása: scoresheet = a jegyzőkönyv (Dani adatbázisa, a fork pótlásával), mkosz = az MKOSZ meccsoldala, mert a jegyzőkönyv kiolvasása eltért tőle (mkosz_check.py; a kétpontos ezekből adódik)."
+                },
+                "scoresheet_stats": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "A jegyzőkönyv (Dani adatbázisa) szerinti értékek, ha a fork az MKOSZ szerint javította (stats_source = mkosz), különben null.",
+                  "properties": {
+                    "points": {
+                      "type": "integer",
+                      "description": "Pont."
+                    },
+                    "fg2_made": {
+                      "type": "integer",
+                      "description": "Bedobott kétpontos."
+                    },
+                    "fg3_made": {
+                      "type": "integer",
+                      "description": "Bedobott hárompontos."
+                    },
+                    "ft_made": {
+                      "type": "integer",
+                      "description": "Bedobott büntető."
+                    },
+                    "ft_att": {
+                      "type": "integer",
+                      "description": "Büntető-kísérlet."
+                    }
+                  },
+                  "required": [
+                    "points",
+                    "fg2_made",
+                    "fg3_made",
+                    "ft_made",
+                    "ft_att"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -527,7 +603,9 @@
                 "reconstructed",
                 "repaired",
                 "pf_repaired",
-                "pf_source"
+                "pf_source",
+                "stats_source",
+                "scoresheet_stats"
               ],
               "additionalProperties": false
             }
@@ -1019,6 +1097,7 @@
           "box_score_check",
           "opponent_totals",
           "fouls_repaired",
+          "mkosz_check",
           "players",
           "progression",
           "facts",
@@ -1329,6 +1408,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -1352,7 +1443,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -1656,6 +1748,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -1679,7 +1783,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -1983,6 +2088,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -2006,7 +2123,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -2313,6 +2431,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -2336,7 +2466,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -2643,6 +2774,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -2666,7 +2809,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -2973,6 +3117,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -2996,7 +3152,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -3303,6 +3460,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -3326,7 +3495,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -3633,6 +3803,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -3656,7 +3838,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }
@@ -3963,6 +4146,18 @@
                         "pf_repaired": {
                           "type": "boolean",
                           "description": "A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."
+                        },
+                        "stats_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "scoresheet",
+                            "mkosz",
+                            null
+                          ],
+                          "description": "A pont, a tripla és a büntető forrása (matches[].players[].stats_source); null, ha nem játszott."
                         }
                       },
                       "required": [
@@ -3986,7 +4181,8 @@
                         "share_pct",
                         "starter",
                         "repaired",
-                        "pf_repaired"
+                        "pf_repaired",
+                        "stats_source"
                       ],
                       "additionalProperties": false
                     }

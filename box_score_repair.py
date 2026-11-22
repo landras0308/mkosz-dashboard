@@ -394,7 +394,10 @@ def plan_from_pdf(conn, m, box):
     """A PDF-ből pótolandó sorok, vagy (None, ok), ha nem pótolhatók."""
     team = m["side"]
     sid = m["scoresheet_match_id"]
-    if sid and box["match_id"] != sid:
+    # Dani 2026-11-20 óta (mkosz-scoresheet #5) a meccs kulcsának a PDF nevét (a
+    # gamecode-ot) írja ide, nem a jegyzőkönyvszámot: a PDF-et a fork is a
+    # gamecode-dal tölti le, így az azonosság ilyenkor adott.
+    if sid and sid != m["gamecode"] and box["match_id"] != sid:
         return None, f"a PDF azonosítója {box['match_id']}, az adatbázisé {sid}"
     if (box["score_a"], box["score_b"]) != (m["score_a"], m["score_b"]):
         return None, (f"a PDF végeredménye {box['score_a']}–{box['score_b']}, "

@@ -200,8 +200,151 @@ eltérés megszűnik (a forrás javult, vagy a fork már javítani tudja), a wor
 pip install PyMuPDF==2.1 jsonschema
 REQUIRE_PDFS=1 python3 -m unittest discover -s tests -v
 python3 box_score_repair.py --db /tmp/mkosz_stats.sqlite --out /tmp/javitott.sqlite --pdf-dir /tmp/kozgaz-pdfs
+python3 mkosz_check.py --db /tmp/javitott.sqlite --cache-dir .cache/mkosz-pages
 python3 export_stats.py --db /tmp/javitott.sqlite --out public
 ```
+
+## Elcsúszott pontok: a 2026-11-20-i NYÍKSE–Közgáz B meccs
+
+Andris forkja, 2026-11-22.
+
+### Tünet
+
+`hun3k_141651` (SUNSHINE-NYÍKSE–Közgáz B, 85–105). Az app és a honlap box score-ja
+két játékosnál eltért az MKOSZ meccsoldalától, a csapatösszeg mindkét helyen 105 volt:
+
+| Játékos | App, honlap | MKOSZ |
+|---|---|---|
+| #22 Somogyi György | 13 pont, 1 tripla | 12 pont, tripla nélkül |
+| #5 Látos András | 5 pont, 1/1 büntető | 6 pont, 2/2 büntető |
+
+Mivel az összeg nem változott, sem Dani box score-ellenőrzése, sem a fork pótlása
+(amely a csapatösszeget méri) nem jelzett.
+
+### Melyik lépés hibázik
+
+**1. A folyamatos eredmény kiolvasása** (Dani `extract_scoresheet.py`,
+`compute_scoring_events()`). A 3. negyedben Látos két büntetőt dobott: 72→73 és
+73→74. A második (folytatólagos) büntető sorában a jegyző mezszámot nem ír, a
+folyamatos eredmény „74” tízes jegye viszont pont az oszlophatáron áll, és a
+mezszám-cellába esett. A kiolvasó ezt mezszám 7-nek és eredmény 4-nek olvasta. A 4
+kisebb az addigi 73-nál, ezért a sort eldobta. A következő sor (Somogyi kétpontosa,
+74→76) így 73→76 lett: 3 pont, vagyis tripla.
+
+Ugyanezt a hibát a meglévő határkorrekció nem fogta meg. Az csak akkor választja szét
+a beszorult számjegyet, ha a cellában mezszám is van (legalább két karakter), a
+`_try_repair_score()` pedig csak hátulra fűz számjegyet.
+
+**Dani ezt 2026-11-22-én javította** (mkosz-scoresheet 4956e30, #6,
+`_reclaim_leading_digit()`). A számjegyet akkor veszi vissza az eredményhez, ha az
+eredmény úgy, ahogy olvasta, visszafelé lépne, a visszaillesztett pedig 1–3 ponttal
+nő. Utána teljes újraimport futott (mkosz-stats a624955, 15:42 UTC). Azóta a
+`player_game_stats` mindkét játékosnál az MKOSZ szerinti.
+
+**2. Az import nem írja felül a kosarakat** (Dani mkosz-stats
+`importers/scoresheet.py`). A `scoring_events` és a `quarter_scores` sorai
+`INSERT OR IGNORE`-ral kerülnek be, `(gamecode, event_seq)` kulccsal. Az
+újraimport ezért a már meglévő sorokat nem cseréli. A javított kiolvasás eggyel több
+kosarat talál (a visszanyert 73→74-et), ettől a sorszámok eggyel eltolódnak.
+Az import így:
+
+- a régi, hibás kosarakat megtartja: 73→76 hármas Somogyinál, a 74-es büntető nincs;
+- csak a legutolsó, új sorszámú kosarat szúrja be, ami a régi utolsó kosár ismétlése
+  (#15 hármasa 85–105-nél kétszer szerepel).
+
+A kosarak összege ettől 108, a hivatalos eredmény 105 (2026-11-22, a624955). A box
+score-t ez nem érinti, de a kosarakból számolt részeket igen:
+
+- az eredmény alakulásában a 73→76 Somogyi triplájaként látszik;
+- a 3. negyed MVP-je Somogyi 5 ponttal, holtversenyben Jeneivel (helyesen Jenei 5, Somogyi 4);
+- a játékosok negyedenkénti pontjai és triplái;
+- a „Pontszerzés megoszlása” a box score-ból jön, az helyes.
+
+A negyedek eredménye helyes, mert az a kosarak eredményeiből adódik, és az ismétlés
+nem változtat rajta.
+
+**A helyes javítás Dani importjához:** a `scoring_events` (és a `quarter_scores`)
+importja előbb törölje az újraimportált meccs sorait (`DELETE … WHERE gamecode = ?`),
+ahogy a `personal_fouls`-nál és a `timeouts`-nál már teszi, és utána szúrja be őket.
+Ezt követően egy teljes újraimport a többi meccsen is rendbe teszi a kosarakat. Ez
+Dani repója; a fork nem nyúl hozzá.
+
+### A fork ellenőrzése: összevetés az MKOSZ meccsoldalával (mkosz_check.py)
+
+A fork workflow-ja a box score-pótlás után, ugyanazon a javított másolaton, a Közgáz
+B minden lejátszott meccsén (minden szezon; bajnoki, rájátszás és kupa) összeveti a
+játékosonkénti pontot, triplát és büntetőt az MKOSZ meccsoldalával
+(`https://mkosz.hu/merkozes/{szezon}/{bajnokság}/{gamecode}`).
+
+- **Az oldal:** a „Pont/háromp.” oszlop a pontot és a hárompontosból szerzett pontot
+  adja (a tripla ennek harmada), a „Büntető” a bedobottat és a kísérletet. A játékost a
+  linkjében álló licencszám azonosítja, ha nem illeszthető, a neve.
+- **Javítás:** eltérésnél a pont, a tripla és a büntető (bedobott és kísérlet) az
+  MKOSZ szerinti lesz, a kétpontos ezekből adódik: (pont − 3 × tripla − büntető) / 2.
+  Csak akkor javít, ha mind teljesül:
+  - az oldal két box score-táblája kiolvasható, és a játékosok összege kiadja a tábla
+    „Összesen” sorát;
+  - az MKOSZ-oldal Közgáz-összege a hivatalos eredmény;
+  - minden pontot szerzett (vagy büntetőt dobott) játékos mindkét oldalon megvan;
+  - a kétpontos egész, nem negatív szám;
+  - a javítás után a játékosok összege a hivatalos eredmény.
+
+  Különben a meccs adata a mostani marad, és figyelmeztetés jön („MKOSZ-összevetés nem
+  illeszthető”). Egy meccs javítása egy SAVEPOINT-ban íródik.
+- **Nem olvasható oldal:** ha az oldal nem tölthető le, nincs rajta box score, vagy más a
+  szerkezete, a meccs adata a mostani marad, és figyelmeztetés jön („MKOSZ-oldal nem
+  olvasható”).
+- **Riasztás:** minden javítás figyelmeztetés a workflow-ban („Javítva az MKOSZ
+  szerint”: a jegyzőkönyv és az MKOSZ szerinti érték), és a futás összesítőjében
+  meccsenként egy sor mutatja az állapotot.
+- **Kíméletes olvasás:** meccsenként legfeljebb egy kérés futásonként, a kérések között
+  2 másodperc szünettel. A letöltött oldal gyorsítótárba kerül (`.cache/mkosz-pages`,
+  a workflow-ban `actions/cache`, `mkosz-pages-v1-…` kulccsal). A teljes oldal (a
+  Közgáz-összeg a hivatalos eredmény) ott marad, így egy lezárt meccs oldalát többé
+  nem kéri le. A hiányos vagy nem olvasható oldal kikerül, és a következő futás újra
+  lekéri. Az összes oldal újraolvasásához a kulcs `v1`-e emelendő.
+- **A JSON-ban:**
+  - `matches[].players[].stats_source`: `scoresheet` vagy `mkosz`;
+  - `matches[].players[].scoresheet_stats`: a jegyzőkönyv szerinti értékek, ha a fork
+    javított (pont, kétpontos, tripla, büntető, kísérlet), különben null;
+  - `matches[].mkosz_check`: `match`, `corrected`, `unreadable` vagy `mismatch`, az
+    okkal;
+  - `players[].views.*.games[].stats_source`: ugyanez a játékos meccssorában.
+
+  A meccsoldal, a játékosnézetek és a szezon-összesítők a javított sorokból számolnak.
+- **Amit nem javít:** a kosarak listáját (`scoring_events`). A fenti importhiba miatt a
+  kosarakból számolt részek (eredmény alakulása, negyed-MVP, a játékosok negyedes
+  bontása) addig eltérhetnek, amíg Dani importja nem cseréli a kosarakat.
+
+A javítás előtti értékeket a másolat `mkosz_corrections` táblája, a meccsenkénti
+eredményt a `mkosz_checks` tábla őrzi. A licencszám a naplóba és az összesítőbe nem
+kerül. Tesztek: `tests/test_mkosz_check.py` (kitalált nevekkel és licencszámokkal).
+
+### Eredmény: a 2025/26-os és 2026/27-es Közgáz-meccsek (2026-11-22)
+
+29 meccs (2025/26: 16 alapszakasz és 6 rájátszás; 2026/27: 5 bajnoki és 2 kupa), két
+adatbázison. Az MKOSZ-oldalakat egyszer kérte le, a második futás a gyorsítótárból
+olvasott.
+
+| Meccs | Játékos | Jegyzőkönyv | MKOSZ | Reggeli adatbázis (af30745) | Mai adatbázis (a624955) |
+|---|---|---|---|---|---|
+| 2026-11-20, `hun3k_141651` (NYÍKSE) | #22 Somogyi | 13 pont, 1 tripla | 12 pont, 0 tripla | eltér | egyezik |
+| 2026-11-20, `hun3k_141651` (NYÍKSE) | #5 Látos | 5 pont, 1/1 büntető | 6 pont, 2/2 büntető | eltér | egyezik |
+| 2026-03-01, `hun3k_125647` (BKG-Veresegyház) | #11 Bartus | 14/14 büntető | 14/15 büntető | eltér | eltér |
+| 2026-03-01, `hun3k_125647` (BKG-Veresegyház) | #39 Bencze | 0/0 büntető | 0/2 büntető | eltér | eltér |
+
+A többi 27 meccsen a pont, a tripla és a büntető játékosonként egyezik. A Veresegyház-
+meccsen csak a büntetőkísérlet tér el (a pont nem): a jegyzőkönyv kiolvasásából két
+kihagyott büntető hiányzik. Mind a 29 oldal olvasható és illeszthető volt.
+
+Mellékesen: Dani 2026-11-20-tól a meccs kulcsába a PDF nevét (a gamecode-ot) írja,
+nem a jegyzőkönyvszámot (mkosz-scoresheet #5). A fork pótlásának védőkorlátja eddig a
+PDF-beli jegyzőkönyvszámot várta, ezért az újraimport után minden meccsen kihagyta
+volna a pótlást. Most a gamecode-ot is elfogadja, mert a fork a PDF-et is a
+gamecode-dal tölti le. Dani #3–#4 javítása és a 2026-11-22-i újraimport után a pótlás
+és a fault-javítás mind a 29 meccsen üres: a forrás már helyes. A 2025/26-os ismert
+fault-eltérések is megszűntek (mind a 11), ezért a `data/known_foul_mismatches.json`
+listája üres.
 
 ## A helyes javítás Dani kiolvasójához (mkosz-scoresheet)
 

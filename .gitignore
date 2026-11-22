@@ -5,3 +5,6 @@ __pycache__/
 
 # A tesztek letöltött jegyzőkönyvei
 tests/.pdf-cache/
+
+# Az MKOSZ meccsoldalainak gyorsítótára (mkosz_check.py)
+.cache/

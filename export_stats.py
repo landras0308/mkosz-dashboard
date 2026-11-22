@@ -13,7 +13,9 @@ függvényeiből jön, ugyanazokból, amikből a kozgazkosar.hu oldalai készül
 csak JSON-ba rendezzük őket. Forrás: a mkosz-stats nyilvános adatbázisa (Dani napi
 importja után), a tabella a mkosz.hu-ról. A workflow-ban az adatbázis másolatát a
 box_score_repair.py előbb kiegészíti a hiányzó Közgáz-sorokkal (repaired_rows tábla;
-docs/scoresheet-extraction-fix.md); az export ebből a másolatból fut.
+docs/scoresheet-extraction-fix.md), a mkosz_check.py pedig a Közgáz pontjait, triplái és
+büntetői szerint összeveti az MKOSZ meccsoldalával (mkosz_corrections, mkosz_checks
+tábla); az export ebből a másolatból fut.
 
 A mezők leírása: docs/STATS_JSON.md (a schemas/*.schema.json-ból generálva).
 
@@ -121,6 +123,30 @@ def load_repaired_fouls(conn):
             conn.execute("SELECT gamecode, team, license_number, pf_source FROM repaired_fouls") if lic}
 
 
+def _table_exists(conn, name):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone()
+
+
+def load_mkosz_corrections(conn):
+    """A mkosz_check.py által az MKOSZ szerint javított sorok: {(gamecode, csapat A/B,
+    licencszám): a jegyzőkönyv (Dani adatbázisa) szerinti értékek}. Üres, ha az
+    adatbázis nem a javított másolat."""
+    if not _table_exists(conn, "mkosz_corrections"):
+        return {}
+    return {(gc, team, lic): {"points": p, "fg2_made": f2, "fg3_made": f3, "ft_made": ftm, "ft_att": fta}
+            for gc, team, lic, p, f2, f3, ftm, fta in conn.execute(
+                "SELECT gamecode, team, license_number, points, fg2_made, fg3_made, ft_made, ft_attempted "
+                "FROM mkosz_corrections")}
+
+
+def load_mkosz_checks(conn):
+    """Az MKOSZ-összevetés meccsenként: {gamecode: {"status", "detail"}}. Üres, ha nem futott."""
+    if not _table_exists(conn, "mkosz_checks"):
+        return {}
+    return {gc: {"status": st, "detail": detail}
+            for gc, st, detail in conn.execute("SELECT gamecode, status, detail FROM mkosz_checks")}
+
+
 def box_score_check(players, official, unassigned_fouls):
     """A forrás-ellenőrzés a pótlás előtti állapotból: a box_points csak a forrás
     sorainak pontjai, a pótolt (repaired) és a generátor által a kosarakból
@@ -182,7 +208,10 @@ def season_configs(season, comps):
 
 # ─────────────────────────────── meccsek ───────────────────────────────
 
-def match_json(conn, season, comp, gamecode, cfg, tp, scoresheet_id, repaired, repaired_fouls):
+def match_json(conn, season, comp, gamecode, cfg, tp, scoresheet_id, repaired, repaired_fouls,
+               mkosz_corrections=None, mkosz_checks=None):
+    mkosz_corrections = mkosz_corrections or {}
+    mkosz_checks = mkosz_checks or {}
     details = gd.get_match_details(conn, cfg, tp, gamecode)
     if not details:
         return None
@@ -192,6 +221,10 @@ def match_json(conn, season, comp, gamecode, cfg, tp, scoresheet_id, repaired, r
 
     def side(team_ab):
         return "home" if team_ab == "A" else "away"
+
+    def correction_key(p):
+        # mkosz_check.py: a licencszám, licenc nélküli sornál a név
+        return (gamecode, kg_side, p.get("license_number") or p["name"])
 
     kg_players = []
     jersey_key = {}
@@ -211,6 +244,8 @@ def match_json(conn, season, comp, gamecode, cfg, tp, scoresheet_id, repaired, r
             "repaired": (gamecode, kg_side, p.get("license_number")) in repaired,
             "pf_repaired": (gamecode, kg_side, p.get("license_number")) in repaired_fouls,
             "pf_source": repaired_fouls.get((gamecode, kg_side, p.get("license_number"))),
+            "stats_source": "mkosz" if correction_key(p) in mkosz_corrections else "scoresheet",
+            "scoresheet_stats": mkosz_corrections.get(correction_key(p)),
         })
 
     opp = v["opp_total"]
@@ -261,6 +296,7 @@ def match_json(conn, season, comp, gamecode, cfg, tp, scoresheet_id, repaired, r
         "kozgaz_totals": dict(v["totals"]),
         "box_score_check": box_score_check(kg_players, v["kg_official"], v["orphan_fouls"]),
         "fouls_repaired": any(gc == gamecode and team == kg_side for gc, team, _ in repaired_fouls),
+        "mkosz_check": mkosz_checks.get(gamecode),
         "opponent_totals": {
             "points": opp["points"], "fg2_made": opp["fg2_made"], "fg3_made": opp["fg3_made"],
             "ft_made": opp["ft_made"], "ft_att": opp["ft_att"], "ft_pct": v["opp_ft_pct"],
@@ -299,7 +335,8 @@ def match_json(conn, season, comp, gamecode, cfg, tp, scoresheet_id, repaired, r
     }
 
 
-def season_matches(conn, season, comps, cfg, cup_cfgs, repaired, repaired_fouls):
+def season_matches(conn, season, comps, cfg, cup_cfgs, repaired, repaired_fouls,
+                   mkosz_corrections=None, mkosz_checks=None):
     tp_league = gd._team_like(conn, cfg)
     tps = {c: tp_league for c in comps if c not in CUP_COMPS}
     for c, cc in cup_cfgs.items():
@@ -314,7 +351,7 @@ def season_matches(conn, season, comps, cfg, cup_cfgs, repaired, repaired_fouls)
         """, (season, comp, tp, tp)).fetchall()
         for gamecode, scoresheet_id in rows:
             m = match_json(conn, season, comp, gamecode, cup_cfgs.get(comp, cfg), tp, scoresheet_id, repaired,
-                           repaired_fouls)
+                           repaired_fouls, mkosz_corrections, mkosz_checks)
             if m:
                 out.append(m)
     out.sort(key=lambda m: (m["date"], m["time"] or "", m["gamecode"]))
@@ -323,7 +360,7 @@ def season_matches(conn, season, comps, cfg, cup_cfgs, repaired, repaired_fouls)
 
 # ─────────────────────────────── játékosok ───────────────────────────────
 
-def player_view_json(player, bundle, competition_of, repaired_games, pf_repaired_games):
+def player_view_json(player, bundle, competition_of, repaired_games, pf_repaired_games, mkosz_games=frozenset()):
     view = gd._compute_player_view(player, bundle, with_ids=True)
     strengths, weaknesses = gd.generate_insights(
         player[1], view["games"], view["ppg"], view["fg3"], view["ft_m"], view["ft_a"],
@@ -355,6 +392,7 @@ def player_view_json(player, bundle, competition_of, repaired_games, pf_repaired
             "starter": g["start"] if played else None,
             "repaired": played and g["gamecode"] in repaired_games,
             "pf_repaired": played and g["gamecode"] in pf_repaired_games,
+            "stats_source": (("mkosz" if g["gamecode"] in mkosz_games else "scoresheet") if played else None),
         })
     return {
         "summary": {
@@ -373,7 +411,7 @@ def player_view_json(player, bundle, competition_of, repaired_games, pf_repaired
     }
 
 
-def season_players(conn, cfg, tp, competition_of, repaired, repaired_fouls):
+def season_players(conn, cfg, tp, competition_of, repaired, repaired_fouls, mkosz_corrections=None):
     has_phase = bool(cfg.get("mkosz_extra_comps"))
     out = []
     for player in gd.get_roster(conn, cfg, tp):
@@ -382,17 +420,20 @@ def season_players(conn, cfg, tp, competition_of, repaired, repaired_fouls):
         key, key_type = player_key(lic if has_license else None, name)
         repaired_games = {gc for gc, _, rl in repaired if has_license and rl == lic}
         pf_repaired_games = {gc for gc, _, rl in repaired_fouls if has_license and rl == lic}
+        mkosz_games = {gc for gc, _, rl in (mkosz_corrections or {}) if has_license and rl == lic}
         views = {}
         for mode, hv in VIEW_MODES.items():
             bundle = gd.get_player_bundle(conn, cfg, tp, lic, hv_filter=hv)
-            views[mode] = player_view_json(player, bundle, competition_of, repaired_games, pf_repaired_games)
+            views[mode] = player_view_json(player, bundle, competition_of, repaired_games, pf_repaired_games,
+                                           mkosz_games)
         # A szakaszok, mint a csapatnál (season_team): rájátszás nélküli szezonban null.
         for mode, phase in PHASE_MODES.items():
             for side, hv in VIEW_MODES.items():
                 bundle = (gd.get_player_bundle(conn, cfg, tp, lic, hv_filter=hv, phase_filter=phase)
                           if has_phase else None)
                 views[mode if side == "all" else f"{mode}_{side}"] = (
-                    player_view_json(player, bundle, competition_of, repaired_games, pf_repaired_games)
+                    player_view_json(player, bundle, competition_of, repaired_games, pf_repaired_games,
+                                     mkosz_games)
                     if bundle else None)
         out.append({
             "key": key, "key_type": key_type, "name": name,
@@ -701,6 +742,8 @@ def main():
     current = max(found)
     repaired = load_repaired(conn)
     repaired_fouls = load_repaired_fouls(conn)
+    mkosz_corrections = load_mkosz_corrections(conn)
+    mkosz_checks = load_mkosz_checks(conn)
     season_list = []
     per_season = []
     for season in sorted(found, reverse=True):
@@ -708,7 +751,8 @@ def main():
         gd.SEASON = season  # a generate_dashboards lekérdezései ezt a globálist olvassák
         cfg, league, cup_cfgs = season_configs(season, info["comps"])
         tp = gd._team_like(conn, cfg)
-        matches = season_matches(conn, season, info["comps"], cfg, cup_cfgs, repaired, repaired_fouls)
+        matches = season_matches(conn, season, info["comps"], cfg, cup_cfgs, repaired, repaired_fouls,
+                                 mkosz_corrections, mkosz_checks)
         competition_of = {m["gamecode"]: m["competition"] for m in matches}
         stats = {
             "version": VERSION,
@@ -726,7 +770,8 @@ def main():
                               "is_cup": c in CUP_COMPS, "matches": info["comps"][c]}
                              for c in sorted(info["comps"], key=lambda c: (comp_phase(c) == "cup", comp_phase(c), c))],
             "matches": matches,
-            "players": season_players(conn, cfg, tp, competition_of, repaired, repaired_fouls) if league else [],
+            "players": (season_players(conn, cfg, tp, competition_of, repaired, repaired_fouls, mkosz_corrections)
+                        if league else []),
             "team_stats": season_team(conn, cfg, tp, competition_of) if league else None,
             "league_comparison": league_comparison_json(conn, league),
         }

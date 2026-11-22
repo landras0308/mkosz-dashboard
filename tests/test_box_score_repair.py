@@ -363,6 +363,14 @@ class RepairTest(DbTest):
         self.assertEqual(len(self.b_rows(conn)), 1)
         self.assertTrue(any("azonosítója" in msg for _, _, msg in logs))
 
+    def test_gamecode_as_scoresheet_key(self):
+        # Dani 2026-11-20 óta (mkosz-scoresheet #5) a PDF nevét írja a kulcsba, nem a jegyzőkönyvszámot.
+        conn = self.db()
+        conn.execute("UPDATE matches SET scoresheet_match_id = 'g1' WHERE gamecode = 'g1'")
+        summary, logs = self.run_repair(conn, fake_box())
+        self.assertEqual(summary["g1"]["status"], "pótolva")
+        self.assertFalse(any("azonosítója" in msg for _, _, msg in logs))
+
     def test_no_repair_when_jersey_belongs_to_another_player(self):
         conn = self.db()
         conn.execute("UPDATE player_game_stats SET jersey_number = 5 WHERE gamecode='g1' AND team='B'")

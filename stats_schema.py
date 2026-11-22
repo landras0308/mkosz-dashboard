@@ -164,6 +164,14 @@ def match():
         "fouls_repaired": BOOL("A fork a meccs Közgáz-faultjait a PDF-jegyzőkönyvből javította: ilyenkor a "
                                "teljes Közgáz fault-időrend (foul_timeline, T/U) a PDF-ből jön, akkor is, ha egy "
                                "játékos faultszáma nem változott (pf_repaired csak a változott számokat jelöli)."),
+        "mkosz_check": OBJ("A Közgáz box score-jának összevetése az MKOSZ meccsoldalával (pont, tripla, "
+                           "büntető; mkosz_check.py). null, ha az összevetés nem futott.", {
+            "status": ENUM("match = egyezik; corrected = a fork az MKOSZ szerint javított (players[].stats_source); "
+                           "unreadable = az MKOSZ-oldal nem olvasható, a jegyzőkönyv adata maradt; mismatch = "
+                           "az oldal nem illeszthető (pl. más az összeg vagy a játékosok), a jegyzőkönyv adata "
+                           "maradt.", ("match", "corrected", "unreadable", "mismatch")),
+            "detail": STR("Az ok, ha unreadable vagy mismatch; különben null.", null=True),
+        }, null=True),
         "players": ARR("A Közgáz játékossorai (box score), pont szerint csökkenő sorrendben.", OBJ("Egy játékos a meccsen.", {
             "key": STR("Játékoskulcs: licencszám, vagy ha nincs, a névből képzett slug."),
             "key_type": ENUM("license = licencszám, name_slug = névből képzett slug.", ("license", "name_slug")),
@@ -185,6 +193,18 @@ def match():
                                 "adatbázisa többet számolt; docs/scoresheet-extraction-fix.md)."),
             "pf_source": INT("A forrás adatbázisának faultszáma, ha a fork javította (pf_repaired), különben null.",
                              null=True),
+            "stats_source": ENUM("A pont, a tripla és a büntető forrása: scoresheet = a jegyzőkönyv (Dani "
+                                 "adatbázisa, a fork pótlásával), mkosz = az MKOSZ meccsoldala, mert a jegyzőkönyv "
+                                 "kiolvasása eltért tőle (mkosz_check.py; a kétpontos ezekből adódik).",
+                                 ("scoresheet", "mkosz")),
+            "scoresheet_stats": OBJ("A jegyzőkönyv (Dani adatbázisa) szerinti értékek, ha a fork az MKOSZ szerint javította "
+                "(stats_source = mkosz), különben null.", {
+                "points": INT("Pont."),
+                "fg2_made": INT("Bedobott kétpontos."),
+                "fg3_made": INT("Bedobott hárompontos."),
+                "ft_made": INT("Bedobott büntető."),
+                "ft_att": INT("Büntető-kísérlet."),
+            }, null=True),
         })),
         "progression": OBJ("Az eredmény alakulása (csak a beesett kosarak; NB2-ben nincs kihagyott dobás).", {
             "events": ARR("Kosarak időrendben.", OBJ("Egy kosár.", {
@@ -302,6 +322,8 @@ def player_view():
             "repaired": BOOL("A meccs sorát a fork pótolta a PDF-jegyzőkönyvből vagy kézi felülírásból "
                              "(false, ha nem játszott)."),
             "pf_repaired": BOOL("A meccs faultját a fork javította a PDF-jegyzőkönyvből (false, ha nem játszott)."),
+            "stats_source": ENUM("A pont, a tripla és a büntető forrása (matches[].players[].stats_source); "
+                                 "null, ha nem játszott.", ("scoresheet", "mkosz"), null=True),
         })),
         "insights": OBJ("Elemzői meglátások (a honlap szabályaival, erre a nézetre számolva).", {
             "strengths": ARR("Erősségek (legfeljebb 5).", STR("Egy mondat.")),
