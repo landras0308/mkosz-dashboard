@@ -33,6 +33,9 @@ name: Statisztika-JSON (Gametime)
 # és minden javítás, valamint minden nem olvasható oldal figyelmeztetés. Az
 # oldalakat meccsenként egyszer kéri le: a teljes oldal az actions/cache-ben marad
 # (mkosz-pages-v1-…), a hiányos vagy nem olvasható a következő futásban újra jön.
+#
+# 2026-11-24 óta a pótlás, a fault-javítás és az MKOSZ-felülírás minden Közgáz-meccsen
+# üres (Dani forrása javította); biztonsági hálónak maradnak.
 
 on:
   schedule:
@@ -107,9 +110,6 @@ jobs:
     if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
 
     steps:
       - uses: actions/checkout@v4
@@ -203,6 +203,31 @@ jobs:
         with:
           path: public
 
+  # A közzététel külön jobban fut (a GitHub Pages-minta szerint): ugyanabban a jobban
+  # a deploy-pages a feltöltés után 0,4 s-mal még nem találta a csomagot („No artifacts
+  # named github-pages”, 2026-11-22 és 2026-11-24 két futása). Ha mégis így jár, fél
+  # perc múlva egyszer újrapróbálja.
+  deploy:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
+
+    steps:
       - name: Közzététel (GitHub Pages)
         id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Várakozás az újrapróbálás előtt
+        if: steps.deploy.outcome == 'failure'
+        run: |
+          echo "::warning title=Közzététel::Az első közzététel nem sikerült, fél perc múlva újrapróbálja."
+          sleep 30
+
+      - name: Közzététel, újrapróbálás (GitHub Pages)
+        id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4

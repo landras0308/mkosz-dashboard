@@ -346,6 +346,103 @@ gamecode-dal tölti le. Dani #3–#4 javítása és a 2026-11-22-i újraimport u
 fault-eltérések is megszűntek (mind a 11), ezért a `data/known_foul_mismatches.json`
 listája üres.
 
+## A forrás javította: a fork javításai biztonsági hálóként (2026-11-24)
+
+Andris forkja, 2026-11-24. Dani 2026-11-23-i javításai után:
+
+- **mkosz-scoresheet:** #7 (a cache nem írja felül a verziókövetett adatbázist), #8
+  (a balra csúszott perc és a hosszabbítás negyede), #9 (a magányos „-” nem
+  átlógó jel: a kihagyott büntetők), #10 (a név-ablak nem vágja le a nevek elejét),
+  #11 (TYPE3 csapatrész-eltolás, felirat-horgonyzott edzősáv), utána teljes
+  újraolvasás (8ccb024).
+- **mkosz-stats:** #4 (újraimportnál a meccs sorai cserélődnek, nem egészülnek ki),
+  #5 (a hiányzó táblák a meglévő adatbázison is létrejönnek), újraimport (3d02c55), és
+  a napi importok (99d6a3a, 2026-11-24 15:32 UTC).
+
+Mindhárom fork-javítás a 2025/26-os és 2026/27-es szezon mind a 29 Közgáz-meccsén
+üresen fut le. Az adatbázis 99d6a3a változatán helyben és a workflow-ban is mérve:
+
+| Javítás | Mit csinál, ha a forrás hibás | Most | Miért üres |
+|---|---|---|---|
+| Sorpótlás (`box_score_repair.py`) | a PDF-ből pótolja a hiányzó Közgáz-sort | 0 sor | minden sor megvan (licencszám vagy név szerint), a játékosok összege mind a 29 meccsen a hivatalos eredmény |
+| Fault-javítás (ugyanott) | a kétszer számolt faultot a PDF szerintire írja | 0 fault | a forrás faultjai játékosonként egyeznek a licencsorokhoz igazított újraolvasással |
+| MKOSZ-felülírás (`mkosz_check.py`) | a pontot, a triplát és a büntetőt az MKOSZ szerintire írja | 0 játékos | mind a 29 meccsen játékosonként egyezik az MKOSZ-oldallal |
+
+A NYÍKSE-meccs (2026-11-20, `hun3k_141651`) a 2026-11-22-i újraimport óta egyezik.
+A Veresegyház-meccs (2026-03-01, `hun3k_125647`) most egyezik először: Dani #9-es
+javítása óta a két kihagyott büntető is a forrásban van (Bartus 14/15, Bencze 0/2).
+A JSON-ban ezért mindenhol `stats_source = "scoresheet"`, `mkosz_check.status =
+"match"`, `scoresheet_stats = null`; a `repaired`, a `pf_repaired` és a
+`fouls_repaired` mindenhol hamis.
+
+**Kétszer nem javíthat.** Mindhárom javítás a célértéket írja be, nem a
+különbséget. Csak akkor nyúl a sorhoz, ha az eltér a céltól:
+
+- a sorpótlás csak ott, ahol a sor hiányzik;
+- a fault-javítás csak ott, ahol a forrás faultja más, mint a PDF szerinti;
+- az MKOSZ-összevetés csak ott, ahol más, mint az MKOSZ szerinti.
+
+Helyes forrásnál ezért magától üres. Egy újabb futás a már javított másolaton sem
+változtatna semmin.
+
+**Maradnak biztonsági hálónak.** Ha egy új PDF-elrendezés vagy egy újabb kiolvasási
+hiba visszahozza az eltérést, a háló újra javít, és a workflow-ban figyelmeztet.
+Két korlát:
+
+- **A régebbi kiolvasó.** A sorpótlás és a fault-javítás a `vendor/` alatti, régebbi
+  Dani-kiolvasóval olvas újra. Dani 2026-11-22 utáni javításai (#6–#11) abban nincsenek
+  benne. Ha a régebbi kiolvasás téved, a védőkorlát kiszűri: a PDF-összegnek a
+  hivatalos eredménynek kell lennie, a faultnak pedig a csapatfault-jelöléseknek és az
+  időrendnek. Ilyenkor a háló nem javít, csak figyelmeztet. A `vendor/` másolat
+  Dani mostani kiolvasójára frissíthető. Most nem kell: a régebbi kiolvasó mind a 29
+  meccsen egyezik a forrással.
+- **Az MKOSZ-oldal.** Az MKOSZ-összevetés lezárt meccsenként egyszer kéri le az
+  oldalt, gyorsítótárból (lásd fent).
+
+### A kosárlista, a negyedek és a hosszabbítás (2026-11-24)
+
+Mind a 29 meccsen, a JSON-ban (`matches[].progression`, `quarters`) mérve:
+
+- a kosárlista összege csapatonként a hivatalos eredmény;
+- a futó eredmény minden kosárnál az addigi pontok összege;
+- a kosárlistából negyedenként összeadott pont a `quarters` értéke;
+- a Közgáz-játékosok kosarainak összege a box score pontja.
+
+Dani #4-es importjavítása óta a régi kosársorok nem maradnak meg. A NYÍKSE-meccs
+3. negyedének MVP-je így már Jenei, nem Somogyi. Az FKE-meccs (2026-10-31) név nélküli
+kosarai pedig a pótolt #5-ös játékoshoz kerültek.
+
+**Hosszabbítás:** a Veresegyház-meccsen Dani #8-as javítása óta a hosszabbítás külön
+negyed:
+
+- a kosarai `quarter = 5`-tel szerepelnek, 2–5 perccel (eddig a 4. negyedben voltak);
+- a `quarters` ötödik eleme 14–8;
+- a `quarter_ends` ötödik eleme a 103–97-es végeredmény.
+
+A 4. negyed írott percei sorban nőnek (1–9, a végén „0”, ami a 10. perc). A fork
+exportjához ehhez nem kellett nyúlni.
+
+**Percek:**
+
+- a 2358 kosárból 1424-nek nincs saját perce (60%), mert a jegyzőkönyv csak új percnél
+  ír időt;
+- perc nélküli negyed már nincs (2026-11-22-én a NYÍKSE 3. negyede ilyen volt);
+- visszalépő írott perc csak a NYÍKSE 4. negyedében maradt (3, 5, 6, 8, **2**, 9,
+  **1**), ezt az app becsültnek veszi.
+
+**Dani adatában maradt, az app nem használja:** a `scoring_events.shot_type` 222
+Közgáz-meccses kosárnál „3FG”, de a kosár 1 vagy 2 pontos (az egész adatbázisban kb.
+8400). Sorozatokban jön: egy tripla után a következő kosarak is „3FG” jelölést kapnak.
+Ez már a 2026-11-22-i adatbázisban is így volt. A pont helyes. A játékosonkénti
+`fg3_made` is helyes: a 3 pontos „3FG”-k száma mind a 252 játékos-meccsen egyezik
+vele, az összes „3FG” száma csak 208-on. A jelölés így két JSON-mezőben téves:
+
+- a kosár `shot` mezőjében (`progression.events[].shot`);
+- a játékosok negyedenkénti `threes` értékében (`players[].views.*.quarters[]`).
+
+Az app egyiket sem mutatja; Dani honlapján a játékosoldal „3FG bedobva” negyedes
+grafikonja nagyobbat mutat.
+
 ## A helyes javítás Dani kiolvasójához (mkosz-scoresheet)
 
 1. **A sorok a licencsorokhoz igazodjanak, ne fix ablakokhoz.** Az

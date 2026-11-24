@@ -44,6 +44,10 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   `mkosz_check`; minden javítás és minden nem olvasható oldal figyelmeztetés. Az
   oldalakat meccsenként egyszer kéri le, gyorsítótárral (`actions/cache`). Részletek:
   `docs/scoresheet-extraction-fix.md`. Tesztek: `tests/test_mkosz_check.py`.
+- 2026-11-24 óta a sorpótlás, a fault-javítás és az MKOSZ-felülírás mind a 29
+  Közgáz-meccsen üres: Dani forrása (mkosz-scoresheet #6–#11, mkosz-stats #4–#5)
+  javította a hibákat. A három javítás biztonsági hálónak marad, és helyes forrásnál
+  nem csinál semmit (`docs/scoresheet-extraction-fix.md`).
 - `export_stats.py` `APP_SHORT_NAMES` — ahol az app rövid neve eltér a honlap
   szótárától (`CALENDAR_SHORT`), pl. „RADOBASKET Törökbálint” → „Rado.Tbálint”
   (a honlapon marad „Rado.bálint”); csak a JSON tabellás rövid neveire hat.
@@ -58,7 +62,8 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   akkor generál, ha Dani mkosz-stats adatbázisa változott a legutóbb közzétett
   `stats.json` `source.database_updated_at`-jához képest; különben a futás az
   ellenőrzés után véget ér. Ha változott: tesztek, box score-pótlás, MKOSZ-összevetés,
-  export a javított másolatból, közzététel a fork GitHub Pages oldalán. Kézi indításnál a
+  export a javított másolatból, közzététel a fork GitHub Pages oldalán (külön jobban, egy
+  újrapróbálással). Kézi indításnál a
   `force` változatlan adatbázisnál is újragenerál. A többi workflow
   (`daily-update.yml`, `update-attendance.yml`) a forkban ki van kapcsolva.
 
