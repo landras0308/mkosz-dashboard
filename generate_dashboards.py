@@ -1948,12 +1948,14 @@ def get_league_comparison(conn, comp_code):
 
     Visszaad egy list-et dict-ekkel:
         {name, games, wins, losses, ppg, oppg, ft_pct, fg2_pg, fg3_pg,
-         fg2_against_pg, fg3_against_pg}
+         fg2_against_pg, fg3_against_pg, ftm_against_pg, fta_pg, fta_against_pg}
     Csak az adott comp_code lejátszott meccseit veszi figyelembe; a 0:0-s meccset
     nem (Andris forkja, 2026-12-06: a 2026/27-es FKE–Sunshine 0:0-ként áll az
     adatbázisban, az MKOSZ tabellája nem számolja lejátszottnak). A kapott 2FG/3FG
-    (fg2_against_pg, fg3_against_pg) ugyanazokból a box score-sorokból jön, az
-    ellenfél oldaláról; csak az app JSON-ja használja.
+    (fg2_against_pg, fg3_against_pg), a kapott büntetőpont és -kísérlet
+    (ftm_against_pg, fta_against_pg) ugyanazokból a box score-sorokból jön, az
+    ellenfél oldaláról, a saját büntetőkísérlet (fta_pg) a saját soraiból; csak az app
+    JSON-ja használja.
     """
     rows = conn.execute("""
         WITH match_teams AS (
@@ -1983,7 +1985,9 @@ def get_league_comparison(conn, comp_code):
             COALESCE(SUM(pgs_agg.ft_made), 0) AS ftm_total,
             COALESCE(SUM(pgs_agg.ft_att), 0) AS fta_total,
             COALESCE(SUM(opp_agg.fg2_made), 0) AS fg2_against_total,
-            COALESCE(SUM(opp_agg.fg3_made), 0) AS fg3_against_total
+            COALESCE(SUM(opp_agg.fg3_made), 0) AS fg3_against_total,
+            COALESCE(SUM(opp_agg.ft_made), 0) AS ftm_against_total,
+            COALESCE(SUM(opp_agg.ft_att), 0) AS fta_against_total
         FROM match_teams mt
         LEFT JOIN pgs_agg ON pgs_agg.gamecode = mt.gamecode AND pgs_agg.team = mt.side
         LEFT JOIN pgs_agg AS opp_agg ON opp_agg.gamecode = mt.gamecode
@@ -1995,7 +1999,8 @@ def get_league_comparison(conn, comp_code):
     """, (comp_code, SEASON, comp_code, SEASON)).fetchall()
     result = []
     for r in rows:
-        name, games, wins, losses, ppg, oppg, fg2_t, fg3_t, ftm_t, fta_t, fg2_a, fg3_a = r
+        (name, games, wins, losses, ppg, oppg, fg2_t, fg3_t, ftm_t, fta_t,
+         fg2_a, fg3_a, ftm_a, fta_a) = r
         ft_pct = round(100 * ftm_t / fta_t, 1) if fta_t else 0.0
         fg2_pg = round(fg2_t / games, 1) if games else 0.0
         fg3_pg = round(fg3_t / games, 1) if games else 0.0
@@ -2008,6 +2013,9 @@ def get_league_comparison(conn, comp_code):
             "fta_total": fta_t or 0, "ftm_pg": ftm_pg,
             "fg2_against_pg": round(fg2_a / games, 1) if games else 0.0,
             "fg3_against_pg": round(fg3_a / games, 1) if games else 0.0,
+            "ftm_against_pg": round(ftm_a / games, 1) if games else 0.0,
+            "fta_pg": round(fta_t / games, 1) if games else 0.0,
+            "fta_against_pg": round(fta_a / games, 1) if games else 0.0,
         })
     return result
 

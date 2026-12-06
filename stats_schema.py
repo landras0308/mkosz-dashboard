@@ -468,17 +468,22 @@ def stats_schema():
                     "team_count": INT("A csoport csapatainak száma."),
                     "incomplete_teams": ARR(
                         "A csapatok (teljes név), akiknek az értékei hiányos adatból készülnek: egy "
-                        "meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt (mindkét "
+                        "meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt, vagy egy "
+                        "sorában hiányzik a büntetőkísérlet, vagy kevesebb, mint a bedobott (mindkét "
                         "csapat érintett), vagy a meccseik száma eltér az MKOSZ tabellájától. Üres, "
                         "ha minden adat megvan.", STR("Csapat teljes neve.")),
-                    "metrics": ARR("A mutatók, a honlap sorrendjében; a 3FG után az app két saját "
-                                   "mutatója, a kapott 2FG és 3FG meccsenként.", OBJ("Egy mutató rangsora.", {
-                        "key": ENUM("A mutató kulcsa.", ("wl", "ppg", "oppg", "ft_pct", "fg2_pg", "fg3_pg",
-                                                         "fg2_against_pg", "fg3_against_pg",
-                                                         "fta_total", "ftm_pg")),
-                        "label": STR("A mutató címe (a honlap szerint; a kapottaké az appé)."),
-                        "lower_is_better": BOOL("Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a "
-                                                "rangsor növekvő."),
+                    "metrics": ARR("A mutatók az app választójának sorrendjében (2026-12-06): a honlap "
+                                   "nyolc mutatója és az app saját mutatói (a kapott 2FG, 3FG, "
+                                   "büntetőpont és büntetőkísérlet, a saját büntetőkísérlet "
+                                   "meccsenként).", OBJ("Egy mutató rangsora.", {
+                        "key": ENUM("A mutató kulcsa.", ("wl", "ppg", "oppg", "fg2_pg", "fg2_against_pg",
+                                                         "fg3_pg", "fg3_against_pg", "ftm_pg",
+                                                         "ftm_against_pg", "fta_pg", "fta_against_pg",
+                                                         "ft_pct", "fta_total")),
+                        "label": STR("A mutató címe az appban (a büntetősek FT-vel; a honlapé lehet más, "
+                                     "pl. „Büntető%” helyett „FT%”)."),
+                        "lower_is_better": BOOL("Kevesebb-e a jobb (a kapott pont, 2FG, 3FG, "
+                                                "büntetőpont és -kísérlet): a rangsor növekvő."),
                         "rows": ARR("A csapatok a mutató szerinti sorrendben.", OBJ("Egy csapat.", {
                             "rank": INT("Helyezés ebben a mutatóban (1-től); holtversenyben közös, a "
                                         "megjelenített érték (value) szerint: 1, 1, 3."),
@@ -699,10 +704,13 @@ függvényeiből jönnek, ugyanazokból, amikből a kozgazkosar.hu oldalai kész
   számítanak (mint a honlapon).
 - **Csoport-összehasonlítás:** a `league_comparison[]` a bajnokság minden csapatát
   rangsorolja a honlap csoport.html-jének mutatói szerint (ugyanazzal a kóddal), és
-  az app két saját mutatója szerint: a kapott 2FG és 3FG meccsenként (az ellenfelek
-  box score-jából; kevesebb a jobb, `lower_is_better`). A 0:0-s (le nem játszott)
+  az app saját mutatói szerint: a kapott 2FG, 3FG, büntetőpont és büntetőkísérlet (az
+  ellenfelek box score-jából; kevesebb a jobb, `lower_is_better`) és a saját
+  büntetőkísérlet meccsenként; a sorrend és a feliratok az app választójáé (a
+  büntetősek FT-vel). A 0:0-s (le nem játszott)
   meccs egyik mutatóba sem számít. Az `incomplete_teams` azokat a csapatokat sorolja,
-  akiknek az értékei hiányos adatból készülnek (hiányos box score, vagy a tabellától
+  akiknek az értékei hiányos adatból készülnek (hiányos box score — a büntetőkísérlet
+  hiánya vagy a bedobottnál kisebb száma is —, vagy a tabellától
   eltérő meccsszám: Dani adatbázisának tabellája, lezárt szezonnál az MKOSZ oldala).
 - **Szezonról szezonra:** a `history.json` minden szezon tömör, meccsenkénti mutatóit adja
   (csapat és játékosok), a szezonok összehasonlításához; ugyanazokból a számokból, mint a

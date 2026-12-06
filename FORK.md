@@ -65,7 +65,12 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   értékei készülnek hiányos adatból (`incomplete_teams`: hiányos box score, vagy a
   tabellától eltérő meccsszám — Dani adatbázisának tabellája, lezárt szezonnál az MKOSZ
   oldala). Holtversenyben közös a helyezés (1, 1, 3) minden mutatónál, a megjelenített
-  érték szerint (`shared_ranks`; a honlap csoport.html-je sorszámot ad). Tesztek:
+  érték szerint (`shared_ranks`; a honlap csoport.html-je sorszámot ad).
+  Büntetők (2026-12-06): a kapott büntetőpont és -kísérlet, a saját büntetőkísérlet
+  meccsenként; a választó sorrendje és feliratai az `APP_ORDER` és az `APP_LABELS`
+  szerint (a büntetősek FT-vel; a „Dobott büntető / idény” helyett „FT-kísérlet / idény”
+  lett, mert a bajnokság összes saját kísérletét számolja); a hiányos adathoz a hiányzó vagy a bedobottnál
+  kisebb büntetőkísérlet is számít. A honlap `LEAGUE_METRICS`-e nem változik. Tesztek:
   `tests/test_league_comparison.py`.
 - `stats_schema.py` — a séma egy helyen; ebből készül a `schemas/*.schema.json` és a
   `docs/STATS_JSON.md`, és ez ellenőrzi a kimenetet.

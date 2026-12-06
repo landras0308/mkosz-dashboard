@@ -8226,7 +8226,7 @@
           },
           "incomplete_teams": {
             "type": "array",
-            "description": "A csapatok (teljes név), akiknek az értékei hiányos adatból készülnek: egy meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt (mindkét csapat érintett), vagy a meccseik száma eltér az MKOSZ tabellájától. Üres, ha minden adat megvan.",
+            "description": "A csapatok (teljes név), akiknek az értékei hiányos adatból készülnek: egy meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt, vagy egy sorában hiányzik a büntetőkísérlet, vagy kevesebb, mint a bedobott (mindkét csapat érintett), vagy a meccseik száma eltér az MKOSZ tabellájától. Üres, ha minden adat megvan.",
             "items": {
               "type": "string",
               "description": "Csapat teljes neve."
@@ -8234,7 +8234,7 @@
           },
           "metrics": {
             "type": "array",
-            "description": "A mutatók, a honlap sorrendjében; a 3FG után az app két saját mutatója, a kapott 2FG és 3FG meccsenként.",
+            "description": "A mutatók az app választójának sorrendjében (2026-12-06): a honlap nyolc mutatója és az app saját mutatói (a kapott 2FG, 3FG, büntetőpont és büntetőkísérlet, a saját büntetőkísérlet meccsenként).",
             "items": {
               "type": "object",
               "description": "Egy mutató rangsora.",
@@ -8245,23 +8245,26 @@
                     "wl",
                     "ppg",
                     "oppg",
-                    "ft_pct",
                     "fg2_pg",
-                    "fg3_pg",
                     "fg2_against_pg",
+                    "fg3_pg",
                     "fg3_against_pg",
-                    "fta_total",
-                    "ftm_pg"
+                    "ftm_pg",
+                    "ftm_against_pg",
+                    "fta_pg",
+                    "fta_against_pg",
+                    "ft_pct",
+                    "fta_total"
                   ],
                   "description": "A mutató kulcsa."
                 },
                 "label": {
                   "type": "string",
-                  "description": "A mutató címe (a honlap szerint; a kapottaké az appé)."
+                  "description": "A mutató címe az appban (a büntetősek FT-vel; a honlapé lehet más, pl. „Büntető%” helyett „FT%”)."
                 },
                 "lower_is_better": {
                   "type": "boolean",
-                  "description": "Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a rangsor növekvő."
+                  "description": "Kevesebb-e a jobb (a kapott pont, 2FG, 3FG, büntetőpont és -kísérlet): a rangsor növekvő."
                 },
                 "rows": {
                   "type": "array",

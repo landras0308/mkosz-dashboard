@@ -512,17 +512,35 @@ def season_team(conn, cfg, tp, competition_of):
     return {"views": views}
 
 
+def _per_game(key, label, fewer_is_better):
+    return (key, label, lambda d: d[key], None, fewer_is_better, lambda d: f'{d[key]:.1f}')
+
+
+# Az app választójának sorrendje és feliratai (Andris, 2026-12-06): a honlap mutatói (a
+# büntetősek FT-vel), és az app saját mutatói, a kapottak (kevesebb a jobb) és a saját
+# büntetőkísérlet. A honlap LEAGUE_METRICS-e, sorrendje és feliratai nem változnak.
+APP_LABELS = {
+    "ft_pct": "FT%",
+    "ftm_pg": "FT pont / meccs",
+    # A szezon összes saját büntetőkísérlete (a honlapon „Dobott büntető / idény”).
+    "fta_total": "FT-kísérlet / idény",
+}
+APP_ORDER = ["wl", "ppg", "oppg", "fg2_pg", "fg2_against_pg", "fg3_pg", "fg3_against_pg",
+             "ftm_pg", "ftm_against_pg", "fta_pg", "fta_against_pg", "ft_pct", "fta_total"]
+
+
 def _app_league_metrics():
-    """A honlap nyolc mutatója, a 3FG után az app saját két mutatójával: a kapott 2FG
-    és 3FG meccsenként (Andris, 2026-12-06), ahol a kevesebb a jobb."""
-    at = next(i for i, m in enumerate(gd.LEAGUE_METRICS) if m[0] == "fg3_pg") + 1
-    against = [
-        ("fg2_against_pg", "Kapott 2FG / meccs", lambda d: d["fg2_against_pg"], None, True,
-         lambda d: f'{d["fg2_against_pg"]:.1f}'),
-        ("fg3_against_pg", "Kapott 3FG / meccs", lambda d: d["fg3_against_pg"], None, True,
-         lambda d: f'{d["fg3_against_pg"]:.1f}'),
+    """A választó mutatói az APP_ORDER sorrendjében: a honlap nyolca az APP_LABELS
+    feliratával, és az app saját mutatói meccsenként."""
+    own = [
+        _per_game("fg2_against_pg", "Kapott 2FG / meccs", True),
+        _per_game("fg3_against_pg", "Kapott 3FG / meccs", True),
+        _per_game("ftm_against_pg", "Kapott FT pont / meccs", True),
+        _per_game("fta_pg", "FT-kísérlet / meccs", False),
+        _per_game("fta_against_pg", "Kapott FT-kísérlet / meccs", True),
     ]
-    return gd.LEAGUE_METRICS[:at] + against + gd.LEAGUE_METRICS[at:]
+    by_key = {m[0]: m for m in gd.LEAGUE_METRICS + own}
+    return [(k, APP_LABELS.get(k, by_key[k][1])) + by_key[k][2:] for k in APP_ORDER]
 
 
 APP_LEAGUE_METRICS = _app_league_metrics()
@@ -535,8 +553,10 @@ def _team_key(name):
 def short_box_score_teams(conn, comp):
     """A bajnokság azon csapatai, amelyeknek egy lejátszott meccsén valamelyik oldal box
     score-ja nem adja ki a végeredményt (nincs sora, a sorok pontjainak összege, vagy a
-    2·2FG + 3·3FG + büntető eltér). Mindkét csapat érintett: az egyiknek a dobott, a
-    másiknak a kapott értéke hiányos. A 0:0-s meccs nem számít (gd.get_league_comparison)."""
+    2·2FG + 3·3FG + büntető eltér), vagy egy sorában hiányzik a büntetőkísérlet, vagy
+    kevesebb, mint a bedobott (2026-12-06, az FT-kísérlet mutatói miatt). Mindkét csapat
+    érintett: az egyiknek a dobott, a másiknak a kapott értéke hiányos. A 0:0-s meccs nem
+    számít (gd.get_league_comparison)."""
     rows = conn.execute("""
         WITH sides AS (
             SELECT gamecode, 'A' AS side, team_a_name AS name, team_b_name AS opp, score_a AS score
@@ -555,6 +575,8 @@ def short_box_score_teams(conn, comp):
             OR SUM(COALESCE(p.points, 0)) != s.score
             OR SUM(2 * COALESCE(p.fg2_made, 0) + 3 * COALESCE(p.fg3_made, 0)
                    + COALESCE(p.ft_made, 0)) != s.score
+            OR SUM(CASE WHEN p.ft_attempted IS NULL
+                        OR p.ft_attempted < COALESCE(p.ft_made, 0) THEN 1 ELSE 0 END) > 0
     """, (comp, gd.SEASON, comp, gd.SEASON)).fetchall()
     return {name for pair in rows for name in pair if name}
 
@@ -613,9 +635,9 @@ def shared_ranks(data, metric):
 
 def league_comparison_json(conn, league_comps, is_current, games_of=standings_games, previous=None):
     """A csoport-összehasonlítás bajnokságonként: a honlap csoport.html-jének mutatói és
-    az app két saját mutatója (APP_LEAGUE_METRICS), ugyanazzal a rangsorolással
-    (gd.rank_league), holtversenyben közös helyezéssel (shared_ranks), és hogy kiknek
-    az értékei készülnek hiányos adatból (incomplete_teams). A previous a legutóbb
+    az app saját mutatói, az app sorrendjében és felirataival (APP_LEAGUE_METRICS),
+    ugyanazzal a rangsorolással (gd.rank_league), holtversenyben közös helyezéssel
+    (shared_ranks), és hogy kiknek az értékei készülnek hiányos adatból (incomplete_teams). A previous a legutóbb
     közzétett league_comparison[]; az is_current a mostani szezon (standings_games)."""
     cfg = gd.TEAMS[TEAM_KEY]
     prev = {t.get("competition"): t.get("incomplete_teams") for t in (previous or [])}

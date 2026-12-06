@@ -26,8 +26,8 @@ BETA = "BÉTA KSE"
 
 def make_db(standings=None, standings_season="x2627"):
     """Három csapat, egy bajnokság (hun3k, x2627). Minden meccsen mindkét oldalnak két
-    sora van: az egyikben a kettesek és a triplák, a másikban a büntetők, kettes nélkül
-    (NULL); a pont ezekből. A g4 0:0-s meccsnek 0-s sorai vannak, mint az adatbázisban
+    sora van: az egyikben a kettesek és a triplák, a másikban a büntetők (fele bement, a
+    kísérlet a kétszerese), kettes nélkül (NULL); a pont ezekből. A g4 0:0-s meccsnek 0-s sorai vannak, mint az adatbázisban
     a 2026/27-es FKE–Sunshine-nak, a g5-nek egy sem."""
     conn = sqlite3.connect(":memory:")
     conn.executescript("""
@@ -52,7 +52,7 @@ def make_db(standings=None, standings_season="x2627"):
             conn.execute("INSERT INTO player_game_stats VALUES (?, ?, 'EGY', ?, ?, ?, 0, 0)",
                          (gc, side, 2 * s[0] + 3 * s[1], s[0], s[1]))
             conn.execute("INSERT INTO player_game_stats VALUES (?, ?, 'KETTŐ', ?, NULL, 0, ?, ?)",
-                         (gc, side, s[2], s[2], s[2]))
+                         (gc, side, s[2], s[2], 2 * s[2]))
     if standings is not None:
         conn.execute("CREATE TABLE standings (comp_code TEXT, season TEXT, team_name TEXT, games_played INTEGER)")
         conn.executemany("INSERT INTO standings VALUES ('hun3k', ?, ?, ?)",
@@ -105,17 +105,44 @@ class AgainstTest(unittest.TestCase):
         self.assertTrue(metric(table, "oppg")["lower_is_better"])
         self.assertFalse(metric(table, "fg3_pg")["lower_is_better"])
 
-    def test_the_two_come_after_the_threes_with_their_labels(self):
+    def test_the_pickers_order_and_labels(self):
         table = comparison(self.conn)
-        self.assertEqual([m["key"] for m in table["metrics"]],
-                         ["wl", "ppg", "oppg", "ft_pct", "fg2_pg", "fg3_pg", "fg2_against_pg",
-                          "fg3_against_pg", "fta_total", "ftm_pg"])
-        self.assertEqual(metric(table, "fg2_against_pg")["label"], "Kapott 2FG / meccs")
-        self.assertEqual(metric(table, "fg3_against_pg")["label"], "Kapott 3FG / meccs")
+        self.assertEqual([(m["key"], m["label"], m["lower_is_better"]) for m in table["metrics"]], [
+            ("wl", "Győzelem-vereség", False),
+            ("ppg", "PPG (dobott)", False),
+            ("oppg", "OPPG (kapott)", True),
+            ("fg2_pg", "2FG / meccs", False),
+            ("fg2_against_pg", "Kapott 2FG / meccs", True),
+            ("fg3_pg", "3FG / meccs", False),
+            ("fg3_against_pg", "Kapott 3FG / meccs", True),
+            ("ftm_pg", "FT pont / meccs", False),
+            ("ftm_against_pg", "Kapott FT pont / meccs", True),
+            ("fta_pg", "FT-kísérlet / meccs", False),
+            ("fta_against_pg", "Kapott FT-kísérlet / meccs", True),
+            ("ft_pct", "FT%", False),
+            ("fta_total", "FT-kísérlet / idény", False),
+        ])
+
+    def test_free_throws_conceded_and_attempted(self):
+        data = {d["name"]: d for d in gd.get_league_comparison(self.conn, "hun3k")}
+        # A Közgáz ellen: Alfa 6/12, Béta 4/8 büntető; a Közgáz maga 10/20 és 5/10.
+        self.assertEqual((data[KG]["ftm_against_pg"], data[KG]["fta_against_pg"]), (5.0, 10.0))
+        self.assertEqual((data[KG]["ftm_pg"], data[KG]["fta_pg"]), (7.5, 15.0))
+        # Béta ellen: a Közgáz 5/10, Alfa 8/16 (a 0:0 nem számít).
+        self.assertEqual((data[BETA]["ftm_against_pg"], data[BETA]["fta_against_pg"]), (6.5, 13.0))
+        table = comparison(self.conn)
+        self.assertEqual(ranking(table, "ftm_against_pg"), [(KG, "5.0"), (ALFA, "6.0"), (BETA, "6.5")])
+        self.assertEqual(ranking(table, "fta_against_pg"), [(KG, "10.0"), (ALFA, "12.0"), (BETA, "13.0")])
+        self.assertEqual(ranking(table, "fta_pg"), [(KG, "15.0"), (ALFA, "14.0"), (BETA, "6.0")])
+        self.assertEqual(ranking(table, "ft_pct"), [(ALFA, "50.0%"), (BETA, "50.0%"), (KG, "50.0%")])
+        self.assertEqual([r["rank"] for r in metric(table, "ft_pct")["rows"]], [1, 1, 1])
+        self.assertEqual(ranking(table, "fta_total"), [(KG, "30"), (ALFA, "28"), (BETA, "12")])
 
     def test_the_site_metrics_are_left_alone(self):
-        self.assertEqual([m[0] for m in gd.LEAGUE_METRICS],
-                         ["wl", "ppg", "oppg", "ft_pct", "fg2_pg", "fg3_pg", "fta_total", "ftm_pg"])
+        self.assertEqual([(m[0], m[1]) for m in gd.LEAGUE_METRICS], [
+            ("wl", "Győzelem-vereség"), ("ppg", "PPG (dobott)"), ("oppg", "OPPG (kapott)"),
+            ("ft_pct", "Büntető%"), ("fg2_pg", "2FG / meccs"), ("fg3_pg", "3FG / meccs"),
+            ("fta_total", "Dobott büntető / idény"), ("ftm_pg", "Büntető pont / meccs")])
 
     def test_a_nil_nil_match_counts_nowhere(self):
         data = {d["name"]: d for d in gd.get_league_comparison(self.conn, "hun3k")}
@@ -165,6 +192,18 @@ class IncompleteTest(unittest.TestCase):
     def test_a_short_box_score_marks_both_teams(self):
         # Béta egyik kettese hiányzik a g3-on: Béta dobottja és Alfa kapottja is hiányos.
         self.conn.execute("UPDATE player_game_stats SET fg2_made = 11 WHERE gamecode = 'g3' AND team = 'B'")
+        self.assertEqual(comparison(self.conn)["incomplete_teams"], [ALFA, BETA])
+
+    def test_free_throw_attempts_missing_or_below_the_made_ones_mark_both(self):
+        # Pont és dobásbontás rendben, de a kísérlet hiányzik vagy kevesebb, mint a bedobott.
+        self.conn.execute("UPDATE player_game_stats SET ft_attempted = NULL "
+                          "WHERE gamecode = 'g2' AND team = 'B' AND player_name = 'KETTŐ'")
+        self.assertEqual(comparison(self.conn)["incomplete_teams"], [BETA, KG])
+        self.conn.execute("UPDATE player_game_stats SET ft_attempted = 10 "
+                          "WHERE gamecode = 'g2' AND team = 'B' AND player_name = 'KETTŐ'")
+        self.assertEqual(comparison(self.conn)["incomplete_teams"], [])
+        self.conn.execute("UPDATE player_game_stats SET ft_attempted = 7 "
+                          "WHERE gamecode = 'g3' AND team = 'A' AND player_name = 'KETTŐ'")
         self.assertEqual(comparison(self.conn)["incomplete_teams"], [ALFA, BETA])
 
     def test_missing_player_points_or_rows_mark_too(self):
