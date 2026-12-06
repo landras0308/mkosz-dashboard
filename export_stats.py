@@ -599,12 +599,24 @@ def incomplete_teams(conn, comp, data, expected, previous):
     return sorted(t for t in teams if t in known)
 
 
+def shared_ranks(data, metric):
+    """Egy mutató rangsora közös helyezéssel (1, 1, 3): akiknek a megjelenített értéke
+    (metric[5], a kerekítés után) egyezik, egy helyen állnak; a sorrendjük a
+    gd.rank_league-é (holtversenyben ábécérend). [(helyezés, csapat), …] (Andris, 2026-12-06)."""
+    out = []
+    for i, t in enumerate(gd.rank_league(data, metric), 1):
+        shown = metric[5](t)
+        rank = out[-1][0] if out and metric[5](out[-1][1]) == shown else i
+        out.append((rank, t))
+    return out
+
+
 def league_comparison_json(conn, league_comps, is_current, games_of=standings_games, previous=None):
     """A csoport-összehasonlítás bajnokságonként: a honlap csoport.html-jének mutatói és
     az app két saját mutatója (APP_LEAGUE_METRICS), ugyanazzal a rangsorolással
-    (gd.rank_league), és hogy kiknek az értékei készülnek hiányos adatból
-    (incomplete_teams). A previous a legutóbb közzétett league_comparison[]; az is_current
-    a mostani szezon (standings_games)."""
+    (gd.rank_league), holtversenyben közös helyezéssel (shared_ranks), és hogy kiknek
+    az értékei készülnek hiányos adatból (incomplete_teams). A previous a legutóbb
+    közzétett league_comparison[]; az is_current a mostani szezon (standings_games)."""
     cfg = gd.TEAMS[TEAM_KEY]
     prev = {t.get("competition"): t.get("incomplete_teams") for t in (previous or [])}
     out = []
@@ -624,13 +636,13 @@ def league_comparison_json(conn, league_comps, is_current, games_of=standings_ga
                 "label": metric[1],
                 "lower_is_better": metric[4],
                 "rows": [{
-                    "rank": i,
+                    "rank": rank,
                     "team": t["name"],
                     "team_short": table_short(t["name"]),
                     "is_kozgaz": bool(gd.league_is_kg(t["name"], cfg["team_short"], TEAM_KEY)),
                     "games": t["games"],
                     "value": metric[5](t),
-                } for i, t in enumerate(gd.rank_league(data, metric), 1)],
+                } for rank, t in shared_ranks(data, metric)],
             } for metric in APP_LEAGUE_METRICS],
         })
     return out

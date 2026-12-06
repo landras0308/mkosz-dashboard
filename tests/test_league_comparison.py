@@ -125,6 +125,34 @@ class AgainstTest(unittest.TestCase):
         self.assertEqual((data[BETA]["wins"], data[BETA]["losses"]), (0, 2))
 
 
+class SharedRankTest(unittest.TestCase):
+    """Holtversenyben közös helyezés (1, 1, 3), a megjelenített érték szerint (Andris, 2026-12-06)."""
+
+    def setUp(self):
+        gd.SEASON = "x2627"
+        self.conn = make_db()
+
+    def test_equal_values_share_a_place_and_the_next_one_skips(self):
+        table = comparison(self.conn)
+        # Alfa (42 + 62) és Béta (48 + 56) is 52,0 pont/meccs.
+        rows = metric(table, "ppg")["rows"]
+        self.assertEqual([(r["rank"], r["team"], r["value"]) for r in rows],
+                         [(1, KG, "61.5"), (2, ALFA, "52.0"), (2, BETA, "52.0")])
+        self.assertEqual([r["rank"] for r in metric(table, "fg3_against_pg")["rows"]], [1, 2, 3])
+
+    def test_by_the_shown_precision_not_the_raw_value(self):
+        data = [{"name": n, "x": x} for n, x in
+                (("A", 8.0), ("B", 7.5), ("C", 7.34), ("D", 7.26), ("E", 7.0))]
+        shown = ("x", "X", lambda d: d["x"], None, False, lambda d: f'{d["x"]:.1f}')
+        self.assertEqual([(rank, t["name"]) for rank, t in export_stats.shared_ranks(data, shown)],
+                         [(1, "A"), (2, "B"), (3, "C"), (3, "D"), (5, "E")])
+
+    def test_a_three_way_tie_at_the_top(self):
+        data = [{"name": n, "x": x} for n, x in (("A", 5.0), ("B", 5.0), ("C", 5.0), ("D", 6.0))]
+        fewer = ("x", "X", lambda d: d["x"], None, True, lambda d: f'{d["x"]:.1f}')
+        self.assertEqual([rank for rank, _t in export_stats.shared_ranks(data, fewer)], [1, 1, 1, 4])
+
+
 class IncompleteTest(unittest.TestCase):
     def setUp(self):
         gd.SEASON = "x2627"

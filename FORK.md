@@ -64,7 +64,9 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   mutatót (kevesebb a jobb, `lower_is_better`), és bajnokságonként megadja, kiknek az
   értékei készülnek hiányos adatból (`incomplete_teams`: hiányos box score, vagy a
   tabellától eltérő meccsszám — Dani adatbázisának tabellája, lezárt szezonnál az MKOSZ
-  oldala). Tesztek: `tests/test_league_comparison.py`.
+  oldala). Holtversenyben közös a helyezés (1, 1, 3) minden mutatónál, a megjelenített
+  érték szerint (`shared_ranks`; a honlap csoport.html-je sorszámot ad). Tesztek:
+  `tests/test_league_comparison.py`.
 - `stats_schema.py` — a séma egy helyen; ebből készül a `schemas/*.schema.json` és a
   `docs/STATS_JSON.md`, és ez ellenőrzi a kimenetet.
 - `.github/workflows/stats-export.yml` — háromóránként fut (a 47. percben), és csak

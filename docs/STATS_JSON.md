@@ -375,7 +375,7 @@ Egy szezon minden statisztikája. A szezonösszesítők (players, team) a bajnok
 | `league_comparison[].metrics[].label` | string | A mutató címe (a honlap szerint; a kapottaké az appé). |
 | `league_comparison[].metrics[].lower_is_better` | boolean | Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a rangsor növekvő. |
 | `league_comparison[].metrics[].rows` | array | A csapatok a mutató szerinti sorrendben. |
-| `league_comparison[].metrics[].rows[].rank` | integer | Helyezés ebben a mutatóban (1-től). |
+| `league_comparison[].metrics[].rows[].rank` | integer | Helyezés ebben a mutatóban (1-től); holtversenyben közös, a megjelenített érték (value) szerint: 1, 1, 3. |
 | `league_comparison[].metrics[].rows[].team` | string | Csapat teljes neve. |
 | `league_comparison[].metrics[].rows[].team_short` | string | Csapat rövid neve (a honlap rövidítése, az app eltéréseivel). |
 | `league_comparison[].metrics[].rows[].is_kozgaz` | boolean | A Közgáz B-e. |

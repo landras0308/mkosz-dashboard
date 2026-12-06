@@ -480,7 +480,8 @@ def stats_schema():
                         "lower_is_better": BOOL("Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a "
                                                 "rangsor növekvő."),
                         "rows": ARR("A csapatok a mutató szerinti sorrendben.", OBJ("Egy csapat.", {
-                            "rank": INT("Helyezés ebben a mutatóban (1-től)."),
+                            "rank": INT("Helyezés ebben a mutatóban (1-től); holtversenyben közös, a "
+                                        "megjelenített érték (value) szerint: 1, 1, 3."),
                             "team": STR("Csapat teljes neve."),
                             "team_short": STR("Csapat rövid neve (a honlap rövidítése, az app eltéréseivel)."),
                             "is_kozgaz": BOOL("A Közgáz B-e."),
