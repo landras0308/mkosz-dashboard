@@ -518,11 +518,15 @@ def _per_game(key, label, fewer_is_better):
 
 # Az app választójának sorrendje és feliratai (Andris, 2026-12-06): a honlap mutatói (a
 # büntetősek FT-vel), és az app saját mutatói, a kapottak (kevesebb a jobb) és a saját
-# büntetőkísérlet. A honlap LEAGUE_METRICS-e, sorrendje és feliratai nem változnak.
+# büntetőkísérlet. A meccsenkénti párok egy alakban, a jelző a végén zárójelben, mint a
+# PPG/OPPG-nél: „… (dobott)”, „… (kapott)”. A kulcsok nem változnak (az app ezekkel jegyzi
+# meg a választást). A honlap LEAGUE_METRICS-e, sorrendje és feliratai nem változnak.
 APP_LABELS = {
+    "fg2_pg": "2FG / meccs (dobott)",
+    "fg3_pg": "3FG / meccs (dobott)",
+    "ftm_pg": "FT pont / meccs (dobott)",
     "ft_pct": "FT%",
-    "ftm_pg": "FT pont / meccs",
-    # A szezon összes saját büntetőkísérlete (a honlapon „Dobott büntető / idény”).
+    # A bajnokság összes saját büntetőkísérlete (a honlapon „Dobott büntető / idény”).
     "fta_total": "FT-kísérlet / idény",
 }
 APP_ORDER = ["wl", "ppg", "oppg", "fg2_pg", "fg2_against_pg", "fg3_pg", "fg3_against_pg",
@@ -533,11 +537,11 @@ def _app_league_metrics():
     """A választó mutatói az APP_ORDER sorrendjében: a honlap nyolca az APP_LABELS
     feliratával, és az app saját mutatói meccsenként."""
     own = [
-        _per_game("fg2_against_pg", "Kapott 2FG / meccs", True),
-        _per_game("fg3_against_pg", "Kapott 3FG / meccs", True),
-        _per_game("ftm_against_pg", "Kapott FT pont / meccs", True),
-        _per_game("fta_pg", "FT-kísérlet / meccs", False),
-        _per_game("fta_against_pg", "Kapott FT-kísérlet / meccs", True),
+        _per_game("fg2_against_pg", "2FG / meccs (kapott)", True),
+        _per_game("fg3_against_pg", "3FG / meccs (kapott)", True),
+        _per_game("ftm_against_pg", "FT pont / meccs (kapott)", True),
+        _per_game("fta_pg", "FT-kísérlet / meccs (dobott)", False),
+        _per_game("fta_against_pg", "FT-kísérlet / meccs (kapott)", True),
     ]
     by_key = {m[0]: m for m in gd.LEAGUE_METRICS + own}
     return [(k, APP_LABELS.get(k, by_key[k][1])) + by_key[k][2:] for k in APP_ORDER]

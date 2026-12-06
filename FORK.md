@@ -70,7 +70,9 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   meccsenként; a választó sorrendje és feliratai az `APP_ORDER` és az `APP_LABELS`
   szerint (a büntetősek FT-vel; a „Dobott büntető / idény” helyett „FT-kísérlet / idény”
   lett, mert a bajnokság összes saját kísérletét számolja); a hiányos adathoz a hiányzó vagy a bedobottnál
-  kisebb büntetőkísérlet is számít. A honlap `LEAGUE_METRICS`-e nem változik. Tesztek:
+  kisebb büntetőkísérlet is számít. A meccsenkénti párok feliratai egy alakban, a jelző
+  a végén zárójelben, mint a PPG/OPPG-nél („2FG / meccs (dobott)”, „2FG / meccs
+  (kapott)” …; a kulcsok változatlanok). A honlap `LEAGUE_METRICS`-e nem változik. Tesztek:
   `tests/test_league_comparison.py`.
 - `stats_schema.py` — a séma egy helyen; ebből készül a `schemas/*.schema.json` és a
   `docs/STATS_JSON.md`, és ez ellenőrzi a kimenetet.
