@@ -28,6 +28,7 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import sys
 import urllib.error
 import urllib.request
@@ -511,10 +512,101 @@ def season_team(conn, cfg, tp, competition_of):
     return {"views": views}
 
 
-def league_comparison_json(conn, league_comps):
-    """A csoport-összehasonlítás bajnokságonként: a honlap csoport.html-jének mutatói
-    (gd.LEAGUE_METRICS), ugyanazzal a rangsorolással (gd.rank_league)."""
+def _app_league_metrics():
+    """A honlap nyolc mutatója, a 3FG után az app saját két mutatójával: a kapott 2FG
+    és 3FG meccsenként (Andris, 2026-12-06), ahol a kevesebb a jobb."""
+    at = next(i for i, m in enumerate(gd.LEAGUE_METRICS) if m[0] == "fg3_pg") + 1
+    against = [
+        ("fg2_against_pg", "Kapott 2FG / meccs", lambda d: d["fg2_against_pg"], None, True,
+         lambda d: f'{d["fg2_against_pg"]:.1f}'),
+        ("fg3_against_pg", "Kapott 3FG / meccs", lambda d: d["fg3_against_pg"], None, True,
+         lambda d: f'{d["fg3_against_pg"]:.1f}'),
+    ]
+    return gd.LEAGUE_METRICS[:at] + against + gd.LEAGUE_METRICS[at:]
+
+
+APP_LEAGUE_METRICS = _app_league_metrics()
+
+
+def _team_key(name):
+    return " ".join((name or "").split()).upper()
+
+
+def short_box_score_teams(conn, comp):
+    """A bajnokság azon csapatai, amelyeknek egy lejátszott meccsén valamelyik oldal box
+    score-ja nem adja ki a végeredményt (nincs sora, a sorok pontjainak összege, vagy a
+    2·2FG + 3·3FG + büntető eltér). Mindkét csapat érintett: az egyiknek a dobott, a
+    másiknak a kapott értéke hiányos. A 0:0-s meccs nem számít (gd.get_league_comparison)."""
+    rows = conn.execute("""
+        WITH sides AS (
+            SELECT gamecode, 'A' AS side, team_a_name AS name, team_b_name AS opp, score_a AS score
+            FROM matches WHERE comp_code = ? AND season = ? AND score_a IS NOT NULL
+                AND score_a + score_b > 0
+            UNION ALL
+            SELECT gamecode, 'B', team_b_name, team_a_name, score_b
+            FROM matches WHERE comp_code = ? AND season = ? AND score_a IS NOT NULL
+                AND score_a + score_b > 0
+        )
+        SELECT s.name, s.opp
+        FROM sides s
+        LEFT JOIN player_game_stats p ON p.gamecode = s.gamecode AND p.team = s.side
+        GROUP BY s.gamecode, s.side
+        HAVING COUNT(p.player_name) = 0
+            OR SUM(COALESCE(p.points, 0)) != s.score
+            OR SUM(2 * COALESCE(p.fg2_made, 0) + 3 * COALESCE(p.fg3_made, 0)
+                   + COALESCE(p.ft_made, 0)) != s.score
+    """, (comp, gd.SEASON, comp, gd.SEASON)).fetchall()
+    return {name for pair in rows for name in pair if name}
+
+
+def standings_games(conn, comp, is_current):
+    """A lejátszott meccsek száma csapatonként az MKOSZ tabellája szerint ({nagybetűs név:
+    meccs}): Dani adatbázisának standings táblájából, ha abban a szezonra megvan (ugyanaz az
+    import hozta, mint a meccseket, így egy aznapi, még be nem olvasott meccs nem számít
+    hiánynak). Lezárt szezonnál különben az MKOSZ oldaláról, minden csoporttal; a mostaniban
+    nem, mert az MKOSZ tabellája az importnál korábban frissül (pl. egy rájátszás, amelynek
+    Dani adatbázisában nincs tabellája). None, ha nem olvasható."""
+    try:
+        rows = conn.execute("SELECT team_name, games_played FROM standings WHERE comp_code = ? AND season = ?",
+                            (comp, gd.SEASON)).fetchall()
+    except sqlite3.OperationalError:
+        rows = []
+    if rows:
+        return {_team_key(name): games for name, games in rows if games is not None}
+    if is_current:
+        return None
+    tables = gd.scrape_standings_tables(gd.SEASON, comp)
+    if not tables:
+        return None
+    return {_team_key(r["name"]): r["games"] for t in tables for r in t}
+
+
+def incomplete_teams(conn, comp, data, expected, previous):
+    """Akiknek az összehasonlításban szereplő értékei hiányos adatból készülnek: hiányos box
+    score (short_box_score_teams), vagy a tabellánál kevesebb vagy több meccs. Egy csapat,
+    amelyet a tabellán nem talál név szerint, nem jelölhető. Ha a tabella nem olvasható
+    (expected None), a legutóbb közzétett lista is marad (previous)."""
+    teams = short_box_score_teams(conn, comp)
+    if expected is None:
+        teams |= set(previous or [])
+    else:
+        expected = {_team_key(name): games for name, games in expected.items()}
+        for t in data:
+            games = expected.get(_team_key(t["name"]))
+            if games is not None and games != t["games"]:
+                teams.add(t["name"])
+    known = {t["name"] for t in data}
+    return sorted(t for t in teams if t in known)
+
+
+def league_comparison_json(conn, league_comps, is_current, games_of=standings_games, previous=None):
+    """A csoport-összehasonlítás bajnokságonként: a honlap csoport.html-jének mutatói és
+    az app két saját mutatója (APP_LEAGUE_METRICS), ugyanazzal a rangsorolással
+    (gd.rank_league), és hogy kiknek az értékei készülnek hiányos adatból
+    (incomplete_teams). A previous a legutóbb közzétett league_comparison[]; az is_current
+    a mostani szezon (standings_games)."""
     cfg = gd.TEAMS[TEAM_KEY]
+    prev = {t.get("competition"): t.get("incomplete_teams") for t in (previous or [])}
     out = []
     for comp in league_comps:
         data = gd.get_league_comparison(conn, comp)
@@ -525,9 +617,12 @@ def league_comparison_json(conn, league_comps):
             "competition_label": comp_label(comp),
             "phase": comp_phase(comp),
             "team_count": len(data),
+            "incomplete_teams": incomplete_teams(conn, comp, data, games_of(conn, comp, is_current),
+                                                 prev.get(comp)),
             "metrics": [{
                 "key": metric[0],
                 "label": metric[1],
+                "lower_is_better": metric[4],
                 "rows": [{
                     "rank": i,
                     "team": t["name"],
@@ -536,7 +631,7 @@ def league_comparison_json(conn, league_comps):
                     "games": t["games"],
                     "value": metric[5](t),
                 } for i, t in enumerate(gd.rank_league(data, metric), 1)],
-            } for metric in gd.LEAGUE_METRICS],
+            } for metric in APP_LEAGUE_METRICS],
         })
     return out
 
@@ -754,6 +849,7 @@ def main():
         matches = season_matches(conn, season, info["comps"], cfg, cup_cfgs, repaired, repaired_fouls,
                                  mkosz_corrections, mkosz_checks)
         competition_of = {m["gamecode"]: m["competition"] for m in matches}
+        previous_stats = fetch_previous(args.previous_base, f"{season}/stats.json") or {}
         stats = {
             "version": VERSION,
             "team": TEAM_KEY,
@@ -773,7 +869,8 @@ def main():
             "players": (season_players(conn, cfg, tp, competition_of, repaired, repaired_fouls, mkosz_corrections)
                         if league else []),
             "team_stats": season_team(conn, cfg, tp, competition_of) if league else None,
-            "league_comparison": league_comparison_json(conn, league),
+            "league_comparison": league_comparison_json(
+                conn, league, season == current, previous=previous_stats.get("league_comparison")),
         }
         previous = fetch_previous(args.previous_base, f"{season}/standings.json")
         standings = standings_json(season, league, season == current, previous)

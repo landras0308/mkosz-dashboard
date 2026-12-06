@@ -56,6 +56,15 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   Rájátszás gombja szerint, hazai és idegen felével), és a `history.json` minden
   szezont nézetenként is ad (`team_views`, `players[].seasons[].views`): az app szűrői
   a szezonok táblázatát is így bontják.
+- Csoport-összehasonlítás (2026-12-06): a `get_league_comparison()` a kapott 2FG-t és
+  3FG-t is számolja (az ellenfél box score-sorai), és a 0:0-s, le nem játszott meccset
+  kihagyja (a 2026/27-es FKE–Sunshine 0:0-ként áll Dani adatbázisában; a honlap
+  csoport.html-je ettől eltérne, de a fork nem épít honlapot). Az `export_stats.py`
+  `APP_LEAGUE_METRICS`-e a honlap nyolc mutatója mellé a 3FG után beteszi a két kapott
+  mutatót (kevesebb a jobb, `lower_is_better`), és bajnokságonként megadja, kiknek az
+  értékei készülnek hiányos adatból (`incomplete_teams`: hiányos box score, vagy a
+  tabellától eltérő meccsszám — Dani adatbázisának tabellája, lezárt szezonnál az MKOSZ
+  oldala). Tesztek: `tests/test_league_comparison.py`.
 - `stats_schema.py` — a séma egy helyen; ebből készül a `schemas/*.schema.json` és a
   `docs/STATS_JSON.md`, és ez ellenőrzi a kimenetet.
 - `.github/workflows/stats-export.yml` — háromóránként fut (a 47. percben), és csak

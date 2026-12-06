@@ -8224,9 +8224,17 @@
             "type": "integer",
             "description": "A csoport csapatainak száma."
           },
+          "incomplete_teams": {
+            "type": "array",
+            "description": "A csapatok (teljes név), akiknek az értékei hiányos adatból készülnek: egy meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt (mindkét csapat érintett), vagy a meccseik száma eltér az MKOSZ tabellájától. Üres, ha minden adat megvan.",
+            "items": {
+              "type": "string",
+              "description": "Csapat teljes neve."
+            }
+          },
           "metrics": {
             "type": "array",
-            "description": "A mutatók, a honlap sorrendjében.",
+            "description": "A mutatók, a honlap sorrendjében; a 3FG után az app két saját mutatója, a kapott 2FG és 3FG meccsenként.",
             "items": {
               "type": "object",
               "description": "Egy mutató rangsora.",
@@ -8240,6 +8248,8 @@
                     "ft_pct",
                     "fg2_pg",
                     "fg3_pg",
+                    "fg2_against_pg",
+                    "fg3_against_pg",
                     "fta_total",
                     "ftm_pg"
                   ],
@@ -8247,7 +8257,11 @@
                 },
                 "label": {
                   "type": "string",
-                  "description": "A mutató címe (a honlap szerint)."
+                  "description": "A mutató címe (a honlap szerint; a kapottaké az appé)."
+                },
+                "lower_is_better": {
+                  "type": "boolean",
+                  "description": "Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a rangsor növekvő."
                 },
                 "rows": {
                   "type": "array",
@@ -8296,6 +8310,7 @@
               "required": [
                 "key",
                 "label",
+                "lower_is_better",
                 "rows"
               ],
               "additionalProperties": false
@@ -8307,6 +8322,7 @@
           "competition_label",
           "phase",
           "team_count",
+          "incomplete_teams",
           "metrics"
         ],
         "additionalProperties": false

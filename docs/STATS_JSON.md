@@ -27,7 +27,12 @@ függvényeiből jönnek, ugyanazokból, amikből a kozgazkosar.hu oldalai kész
   `matches[]`-ben teljes részletességgel benne vannak, a szezonösszesítőkbe nem
   számítanak (mint a honlapon).
 - **Csoport-összehasonlítás:** a `league_comparison[]` a bajnokság minden csapatát
-  rangsorolja a honlap csoport.html-jének mutatói szerint (ugyanazzal a kóddal).
+  rangsorolja a honlap csoport.html-jének mutatói szerint (ugyanazzal a kóddal), és
+  az app két saját mutatója szerint: a kapott 2FG és 3FG meccsenként (az ellenfelek
+  box score-jából; kevesebb a jobb, `lower_is_better`). A 0:0-s (le nem játszott)
+  meccs egyik mutatóba sem számít. Az `incomplete_teams` azokat a csapatokat sorolja,
+  akiknek az értékei hiányos adatból készülnek (hiányos box score, vagy a tabellától
+  eltérő meccsszám: Dani adatbázisának tabellája, lezárt szezonnál az MKOSZ oldala).
 - **Szezonról szezonra:** a `history.json` minden szezon tömör, meccsenkénti mutatóit adja
   (csapat és játékosok), a szezonok összehasonlításához; ugyanazokból a számokból, mint a
   szezonok `stats.json`-ja. A csapat büntető%-a és győzelem-aránya egy tizedesre kerekített
@@ -364,9 +369,11 @@ Egy szezon minden statisztikája. A szezonösszesítők (players, team) a bajnok
 | `league_comparison[].competition_label` | string | Bajnokság neve. |
 | `league_comparison[].phase` | string (regular | playoff | cup) | Szakasz. |
 | `league_comparison[].team_count` | integer | A csoport csapatainak száma. |
-| `league_comparison[].metrics` | array | A mutatók, a honlap sorrendjében. |
-| `league_comparison[].metrics[].key` | string (wl | ppg | oppg | ft_pct | fg2_pg | fg3_pg | fta_total | ftm_pg) | A mutató kulcsa. |
-| `league_comparison[].metrics[].label` | string | A mutató címe (a honlap szerint). |
+| `league_comparison[].incomplete_teams` | array | A csapatok (teljes név), akiknek az értékei hiányos adatból készülnek: egy meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt (mindkét csapat érintett), vagy a meccseik száma eltér az MKOSZ tabellájától. Üres, ha minden adat megvan. |
+| `league_comparison[].metrics` | array | A mutatók, a honlap sorrendjében; a 3FG után az app két saját mutatója, a kapott 2FG és 3FG meccsenként. |
+| `league_comparison[].metrics[].key` | string (wl | ppg | oppg | ft_pct | fg2_pg | fg3_pg | fg2_against_pg | fg3_against_pg | fta_total | ftm_pg) | A mutató kulcsa. |
+| `league_comparison[].metrics[].label` | string | A mutató címe (a honlap szerint; a kapottaké az appé). |
+| `league_comparison[].metrics[].lower_is_better` | boolean | Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a rangsor növekvő. |
 | `league_comparison[].metrics[].rows` | array | A csapatok a mutató szerinti sorrendben. |
 | `league_comparison[].metrics[].rows[].rank` | integer | Helyezés ebben a mutatóban (1-től). |
 | `league_comparison[].metrics[].rows[].team` | string | Csapat teljes neve. |

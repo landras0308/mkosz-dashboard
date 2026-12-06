@@ -466,10 +466,19 @@ def stats_schema():
                     "competition_label": STR("Bajnokság neve."),
                     "phase": ENUM("Szakasz.", PHASE),
                     "team_count": INT("A csoport csapatainak száma."),
-                    "metrics": ARR("A mutatók, a honlap sorrendjében.", OBJ("Egy mutató rangsora.", {
+                    "incomplete_teams": ARR(
+                        "A csapatok (teljes név), akiknek az értékei hiányos adatból készülnek: egy "
+                        "meccsükön valamelyik oldal box score-ja nem adja ki a végeredményt (mindkét "
+                        "csapat érintett), vagy a meccseik száma eltér az MKOSZ tabellájától. Üres, "
+                        "ha minden adat megvan.", STR("Csapat teljes neve.")),
+                    "metrics": ARR("A mutatók, a honlap sorrendjében; a 3FG után az app két saját "
+                                   "mutatója, a kapott 2FG és 3FG meccsenként.", OBJ("Egy mutató rangsora.", {
                         "key": ENUM("A mutató kulcsa.", ("wl", "ppg", "oppg", "ft_pct", "fg2_pg", "fg3_pg",
+                                                         "fg2_against_pg", "fg3_against_pg",
                                                          "fta_total", "ftm_pg")),
-                        "label": STR("A mutató címe (a honlap szerint)."),
+                        "label": STR("A mutató címe (a honlap szerint; a kapottaké az appé)."),
+                        "lower_is_better": BOOL("Kevesebb-e a jobb (a kapott pont, 2FG és 3FG): a "
+                                                "rangsor növekvő."),
                         "rows": ARR("A csapatok a mutató szerinti sorrendben.", OBJ("Egy csapat.", {
                             "rank": INT("Helyezés ebben a mutatóban (1-től)."),
                             "team": STR("Csapat teljes neve."),
@@ -688,7 +697,12 @@ függvényeiből jönnek, ugyanazokból, amikből a kozgazkosar.hu oldalai kész
   `matches[]`-ben teljes részletességgel benne vannak, a szezonösszesítőkbe nem
   számítanak (mint a honlapon).
 - **Csoport-összehasonlítás:** a `league_comparison[]` a bajnokság minden csapatát
-  rangsorolja a honlap csoport.html-jének mutatói szerint (ugyanazzal a kóddal).
+  rangsorolja a honlap csoport.html-jének mutatói szerint (ugyanazzal a kóddal), és
+  az app két saját mutatója szerint: a kapott 2FG és 3FG meccsenként (az ellenfelek
+  box score-jából; kevesebb a jobb, `lower_is_better`). A 0:0-s (le nem játszott)
+  meccs egyik mutatóba sem számít. Az `incomplete_teams` azokat a csapatokat sorolja,
+  akiknek az értékei hiányos adatból készülnek (hiányos box score, vagy a tabellától
+  eltérő meccsszám: Dani adatbázisának tabellája, lezárt szezonnál az MKOSZ oldala).
 - **Szezonról szezonra:** a `history.json` minden szezon tömör, meccsenkénti mutatóit adja
   (csapat és játékosok), a szezonok összehasonlításához; ugyanazokból a számokból, mint a
   szezonok `stats.json`-ja. A csapat büntető%-a és győzelem-aránya egy tizedesre kerekített
