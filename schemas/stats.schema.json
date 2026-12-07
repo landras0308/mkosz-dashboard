@@ -4301,6 +4301,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -4339,6 +4343,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -4734,6 +4739,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -4772,6 +4781,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -5167,6 +5177,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -5205,6 +5219,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -5603,6 +5618,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -5641,6 +5660,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -6039,6 +6059,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -6077,6 +6101,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -6475,6 +6500,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -6513,6 +6542,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -6911,6 +6941,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -6949,6 +6983,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -7347,6 +7382,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -7385,6 +7424,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",
@@ -7783,6 +7823,10 @@
                       "type": "number",
                       "description": "Különbség/meccs."
                     },
+                    "abs_diff_per_game": {
+                      "type": "number",
+                      "description": "Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."
+                    },
                     "best_score": {
                       "type": "integer",
                       "description": "Legtöbb dobott pont egy meccsen."
@@ -7821,6 +7865,7 @@
                     "ppg",
                     "opp_ppg",
                     "diff_per_game",
+                    "abs_diff_per_game",
                     "best_score",
                     "most_allowed",
                     "players_used",

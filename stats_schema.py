@@ -374,6 +374,7 @@ def team_view():
             "ppg": NUM("Dobott/meccs."),
             "opp_ppg": NUM("Kapott/meccs."),
             "diff_per_game": NUM("Különbség/meccs."),
+            "abs_diff_per_game": NUM("Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0."),
             "best_score": INT("Legtöbb dobott pont egy meccsen."),
             "most_allowed": INT("Legtöbb kapott pont egy meccsen."),
             "players_used": INT("Pályára lépett játékosok száma."),

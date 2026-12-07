@@ -74,6 +74,15 @@ kozgazkosar.hu-t továbbra is Dani repója építi; ez a fork nem épít honlapo
   a végén zárójelben, mint a PPG/OPPG-nél („2FG / meccs (dobott)”, „2FG / meccs
   (kapott)” …; a kulcsok változatlanok). A honlap `LEAGUE_METRICS`-e nem változik. Tesztek:
   `tests/test_league_comparison.py`.
+- `export_stats.py` `abs_diff_per_game()` (2026-12-07) — a csapat minden nézetének
+  mérlegében (`team_stats.views.*.record`) az előjeles `diff_per_game` mellett a
+  meccsenkénti pontkülönbségek abszolút értékének átlaga: mennyire voltak egyoldalúak a
+  meccsek (az app Szezon-összesítőjének „Különbség/meccs (absz. érték)”-e). A nézet
+  meccsnaplójából, egy tizedesre, a fél felfelé kerekítve, mint a mérleg SQLite
+  `ROUND`-ja; meccs nélkül 0. Az eredmény nélküli és a 0:0-s sor nem számít, mint a
+  csoport-összehasonlításban; a mérleg a jegyzőkönyves ágon (`get_team_stats`, a Közgáz
+  B-é) ezeket is számolja, de a Közgáz B meccsei közt nincs ilyen. A honlap nem változik.
+  Tesztek: `tests/test_team_view.py`.
 - `stats_schema.py` — a séma egy helyen; ebből készül a `schemas/*.schema.json` és a
   `docs/STATS_JSON.md`, és ez ellenőrzi a kimenetet.
 - `.github/workflows/stats-export.yml` — háromóránként fut (a 47. percben), és csak

@@ -33,6 +33,7 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
 
 import generate_dashboards as gd
 
@@ -457,6 +458,24 @@ def fact_segments(text):
     return segs
 
 
+def abs_diff_per_game(game_log):
+    """A meccsenkénti pontkülönbségek abszolút értékének átlaga, egy tizedesre: mennyire
+    voltak egyoldalúak a meccsek (a diff_per_game előjeles, abban a győzelmek és a
+    vereségek kioltják egymást). A nézet meccsnaplójából; az eredmény nélküli és a 0:0-s
+    (le nem játszott) sor nem számít, mint a csoport-összehasonlításban. A mérleg a
+    jegyzőkönyves ágon (get_team_stats, a Közgáz B-é) ezeket is számolja, a PBP-ágon
+    nem; a Közgáz B meccsei közt 2026-12-07-én nincs ilyen. Meccs nélkül 0, mint a többi
+    átlag. A kerekítés a fél felé felfelé, mint a mérleg SQLite ROUND-ja (6,25 → 6,3; a
+    Python round-ja 6,2-t adna); az előjeles érték két kerekített átlag különbsége, ezért
+    tőle egy tizeddel eltérhet."""
+    diffs = [abs(g[4] - g[5]) for g in game_log
+             if g[4] is not None and g[5] is not None and g[4] + g[5] > 0]
+    if not diffs:
+        return 0
+    mean = Decimal(sum(diffs)) / Decimal(len(diffs))
+    return float(mean.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def team_view_json(d, competition_of):
     js = gd._stats_to_js(d)
     sc = js["sc"]
@@ -465,6 +484,7 @@ def team_view_json(d, competition_of):
             "games": js["games"], "wins": js["wins"], "losses": js["losses"],
             "scored": js["scored"], "allowed": js["allowed"],
             "ppg": js["ppg"], "opp_ppg": js["opp_ppg"], "diff_per_game": js["diff"],
+            "abs_diff_per_game": abs_diff_per_game(d["game_log"]),
             "best_score": js["best_score"], "most_allowed": js["most_allowed"],
             "players_used": js["players_used"],
             "home_wins": js["home_w"], "home_games": js["home_g"],

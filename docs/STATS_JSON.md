@@ -299,6 +299,7 @@ Egy szezon minden statisztikája. A szezonösszesítők (players, team) a bajnok
 | `team_stats.views.all.record.ppg` | number | Dobott/meccs. |
 | `team_stats.views.all.record.opp_ppg` | number | Kapott/meccs. |
 | `team_stats.views.all.record.diff_per_game` | number | Különbség/meccs. |
+| `team_stats.views.all.record.abs_diff_per_game` | number | Különbség/meccs (absz. érték): a nézet meccseinek pontkülönbségei abszolút értékének átlaga, egy tizedesre, a fél felfelé kerekítve (2026-12-07 óta). Az eredmény nélküli és a 0:0-s sor nem számít; meccs nélkül 0. |
 | `team_stats.views.all.record.best_score` | integer | Legtöbb dobott pont egy meccsen. |
 | `team_stats.views.all.record.most_allowed` | integer | Legtöbb kapott pont egy meccsen. |
 | `team_stats.views.all.record.players_used` | integer | Pályára lépett játékosok száma. |
